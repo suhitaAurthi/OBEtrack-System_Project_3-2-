@@ -1,3 +1,7 @@
+# OBEtrack System Project
+
+This is our system project for tracking parameters of outcome-based education (OBE).
+
 # OBE Admin App (React Native / Expo)
 
 Admin portal only, for now: login with role selection, teacher
