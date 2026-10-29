@@ -1,41 +1,67 @@
+// AdminDashboardScreen.js
+// Root of the head's (admin) portal: five tabs plus pushed detail screens.
+// The head sees approved data and reviews the coordinator's changes.
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { PortalProvider } from '../context/AdminContext';
+import Icon from '../components/Icon';
+import { colors } from '../theme';
+import HomeScreen from './admin/HomeScreen';
+import AssignCoursesScreen from './AssignCoursesScreen';
 import ManageTeachersScreen from './ManageTeachersScreen';
+import RoutineScreen from './admin/RoutineScreen';
 import PerformanceScreen from './PerformanceScreen';
+import TeacherDetailScreen from './admin/TeacherDetailScreen';
+import NoticesScreen from './admin/NoticesScreen';
+import ActivityScreen from './admin/ActivityScreen';
+import SettingsScreen from './admin/SettingsScreen';
+import ApprovalsScreen from './admin/ApprovalsScreen';
 
 const Tab = createBottomTabNavigator();
+const Stack = createNativeStackNavigator();
 
-export default function AdminDashboardScreen({ navigation }) {
+const tabIcon = (name) => ({ color }) => <Icon name={name} size={22} color={color} />;
+
+function AdminTabs() {
   return (
     <Tab.Navigator
       screenOptions={{
-        headerRight: () => (
-          <TouchableOpacity
-            style={styles.logoutBtn}
-            onPress={() => navigation.replace('Login')}
-          >
-            <Text style={styles.logoutText}>Log out</Text>
-          </TouchableOpacity>
-        ),
-        tabBarActiveTintColor: '#2563EB',
+        headerShown: false,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.faint,
+        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.line },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}
     >
-      <Tab.Screen
-        name="Teachers"
-        component={ManageTeachersScreen}
-        options={{ title: 'Teachers' }}
-      />
-      <Tab.Screen
-        name="Performance"
-        component={PerformanceScreen}
-        options={{ title: 'Performance' }}
-      />
+      <Tab.Screen name="Home" component={HomeScreen} options={{ tabBarIcon: tabIcon('home') }} />
+      <Tab.Screen name="Courses" component={AssignCoursesScreen} options={{ tabBarIcon: tabIcon('book') }} />
+      <Tab.Screen name="Teachers" component={ManageTeachersScreen} options={{ tabBarIcon: tabIcon('people') }} />
+      <Tab.Screen name="Routine" component={RoutineScreen} options={{ tabBarIcon: tabIcon('calendar') }} />
+      <Tab.Screen name="OBE" component={PerformanceScreen} options={{ tabBarIcon: tabIcon('chart') }} />
     </Tab.Navigator>
   );
 }
 
-const styles = StyleSheet.create({
-  logoutBtn: { marginRight: 14 },
-  logoutText: { color: '#DC2626', fontWeight: '700' },
-});
+export default function AdminDashboardScreen({ navigation }) {
+  return (
+    <PortalProvider role="head" onLogout={() => navigation.replace('Login')}>
+      <Stack.Navigator
+        screenOptions={{
+          headerStyle: { backgroundColor: colors.paper },
+          headerTintColor: colors.ink,
+          headerTitleStyle: { fontWeight: '700' },
+          headerShadowVisible: false,
+          contentStyle: { backgroundColor: colors.paper },
+        }}
+      >
+        <Stack.Screen name="AdminTabs" component={AdminTabs} options={{ headerShown: false }} />
+        <Stack.Screen name="TeacherDetail" component={TeacherDetailScreen} options={{ title: 'Teacher profile' }} />
+        <Stack.Screen name="Notices" component={NoticesScreen} options={{ title: 'Notices' }} />
+        <Stack.Screen name="Activity" component={ActivityScreen} options={{ title: 'Activity log' }} />
+        <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: 'OBE and workload targets' }} />
+        <Stack.Screen name="Approvals" component={ApprovalsScreen} options={{ title: 'Coordinator’s changes' }} />
+      </Stack.Navigator>
+    </PortalProvider>
+  );
+}
