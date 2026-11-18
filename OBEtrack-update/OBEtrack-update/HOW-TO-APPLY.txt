@@ -1,0 +1,19 @@
+OBEtrack update: Laravel + MySQL backend, real login, project uploads, automatic attendance alerts
+=================================================================================================
+
+1. Extract this zip INTO E:\OBEtrack-System_Project_3-2-  (choose "Replace the files in the destination").
+   It adds the new backend\ folder and updates the app files. Nothing is deleted, nothing is committed.
+
+2. App:   cd E:\OBEtrack-System_Project_3-2-
+          npm install            (adds expo-notifications)
+
+3. Server: follow backend\README.md
+          (composer install, copy .env.example .env, php artisan key:generate,
+           create the "obetrack" database, php artisan migrate --seed,
+           php artisan serve --host 0.0.0.0 --port 8000)
+
+4. Point the app at it: create E:\OBEtrack-System_Project_3-2-\.env containing
+          EXPO_PUBLIC_API_URL=http://<your PC's Wi-Fi IP>:8000
+   then  npx expo start -c
+
+Without step 4 the app keeps working as the offline demo.
