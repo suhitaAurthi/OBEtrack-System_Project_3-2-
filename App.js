@@ -1,56 +1,50 @@
 import React from 'react';
+import { View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import LoginScreen from './screens/LoginScreen';
 import AdminDashboardScreen from './screens/AdminDashboardScreen';
-<<<<<<< HEAD
 import CoordinatorDashboardScreen from './screens/coordinator/CoordinatorDashboardScreen';
-import TeacherPortalScreen from './screens/TeacherPortalScreen';
-import { StoreProvider } from './context/AdminContext';
-=======
-import CoordinatorPortal from './screens/coordinator/CoordinatorPortal';
 import TeacherPortal from './screens/teacher/TeacherPortal';
 import StudentPortal from './screens/student/StudentPortal';
+import SyncStatus from './components/SyncStatus';
+import { StoreProvider } from './context/AdminContext';
 import { DepartmentProvider } from './context/DepartmentContext';
 import { AttendanceProvider } from './context/AttendanceContext';
->>>>>>> 0762fc6 (added backend portions)
+import { setupNotificationHandling } from './utils/push';
 
 const Stack = createNativeStackNavigator();
 
+// Show attendance alerts that arrive while the app is open.
+setupNotificationHandling();
+
+// Head (admin) and coordinator portals use StoreProvider (context/AdminContext).
+// Teacher and student portals use DepartmentProvider + AttendanceProvider.
 export default function App() {
   return (
-<<<<<<< HEAD
     <SafeAreaProvider>
       {/* One shared store, so the coordinator's changes are still there when the head signs in. */}
       <StoreProvider>
-        <NavigationContainer>
-          <StatusBar style="dark" />
-          <Stack.Navigator screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="Login" component={LoginScreen} />
-            <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
-            <Stack.Screen name="CoordinatorDashboard" component={CoordinatorDashboardScreen} />
-            {/* Placeholder until the teacher portal is merged in. */}
-            <Stack.Screen name="TeacherPortal" component={TeacherPortalScreen} />
-          </Stack.Navigator>
-        </NavigationContainer>
+        <DepartmentProvider>
+          <AttendanceProvider>
+            <View style={{ flex: 1 }}>
+              <NavigationContainer>
+                <StatusBar style="dark" />
+                <Stack.Navigator screenOptions={{ headerShown: false }}>
+                  <Stack.Screen name="Login" component={LoginScreen} />
+                  <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
+                  <Stack.Screen name="CoordinatorDashboard" component={CoordinatorDashboardScreen} />
+                  <Stack.Screen name="TeacherPortal" component={TeacherPortal} />
+                  <Stack.Screen name="StudentPortal" component={StudentPortal} />
+                </Stack.Navigator>
+              </NavigationContainer>
+              <SyncStatus />
+            </View>
+          </AttendanceProvider>
+        </DepartmentProvider>
       </StoreProvider>
     </SafeAreaProvider>
-=======
-    <DepartmentProvider>
-      <AttendanceProvider>
-        <NavigationContainer>
-          <Stack.Navigator screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="Login" component={LoginScreen} />
-            <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
-            <Stack.Screen name="CoordinatorPortal" component={CoordinatorPortal} />
-            <Stack.Screen name="TeacherPortal" component={TeacherPortal} />
-            <Stack.Screen name="StudentPortal" component={StudentPortal} />
-          </Stack.Navigator>
-        </NavigationContainer>
-      </AttendanceProvider>
-    </DepartmentProvider>
->>>>>>> 0762fc6 (added backend portions)
   );
 }

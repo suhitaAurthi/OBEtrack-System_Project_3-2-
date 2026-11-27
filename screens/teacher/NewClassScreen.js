@@ -115,7 +115,7 @@ export default function NewClassScreen({ route, navigation }) {
               activeOpacity={0.8}
             >
               <Text style={[s.groupName, active && { color: '#fff' }]}>{isLab ? g : `Section ${g}`}</Text>
-              <Text style={[s.periodTime, active && { color: '#DBEAFE' }]}>
+              <Text style={[s.periodTime, active && { color: C.blueSoft }]}>
                 {getGroupRoster(offering, g).length} students
               </Text>
             </TouchableOpacity>
@@ -143,7 +143,7 @@ export default function NewClassScreen({ route, navigation }) {
         <Legend color={C.red} label="not taken" />
         <Legend color={C.faint} label="scheduled" />
         <View style={s.legendItem}>
-          <View style={[s.legendSwatch, { backgroundColor: '#EFF6FF' }]} />
+          <View style={[s.legendSwatch, { backgroundColor: C.blueFaint }]} />
           <Text style={s.legendText}>routine day</Text>
         </View>
       </View>
@@ -165,7 +165,7 @@ export default function NewClassScreen({ route, navigation }) {
               style={[s.period, inRange && s.periodActive, disabled && { opacity: 0.35 }]}
             >
               <Text style={[s.periodNo, inRange && { color: '#fff' }]}>P{p.no}</Text>
-              <Text style={[s.periodTime, inRange && { color: '#DBEAFE' }]}>{p.start}</Text>
+              <Text style={[s.periodTime, inRange && { color: C.blueSoft }]}>{p.start}</Text>
             </TouchableOpacity>
           );
         })}
@@ -252,7 +252,7 @@ const s = StyleSheet.create({
   legend: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 },
   legendItem: { flexDirection: 'row', alignItems: 'center', marginRight: 14, marginBottom: 4 },
   legendDot: { width: 7, height: 7, borderRadius: 4, marginRight: 5 },
-  legendSwatch: { width: 12, height: 12, borderRadius: 6, marginRight: 5, borderWidth: 1, borderColor: '#BFDBFE' },
+  legendSwatch: { width: 12, height: 12, borderRadius: 6, marginRight: 5, borderWidth: 1, borderColor: C.blueLine },
   legendText: { fontSize: 11, color: C.muted },
   selected: { fontSize: 14, fontWeight: '700', color: C.blue, marginTop: 6 },
   groupGrid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -3 },

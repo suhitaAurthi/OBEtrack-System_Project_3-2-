@@ -5,7 +5,7 @@ import React, { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { useAdmin } from '../../context/AdminContext';
 import { DEFAULT_SETTINGS } from '../../data/mockData';
-import { Section, Stepper, Button } from '../../components/ui';
+import { Section, Stepper, Button } from '../../components/headUi';
 import { colors, space } from '../../theme';
 
 const FIELDS = [

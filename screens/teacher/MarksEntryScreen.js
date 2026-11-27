@@ -338,7 +338,7 @@ const s = StyleSheet.create({
   thCol: { width: 58, textAlign: 'center', alignItems: 'center' },
   thTotal: { width: 46, textAlign: 'right' },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: C.line },
-  rowDirty: { backgroundColor: '#FFFBEB' },
+  rowDirty: { backgroundColor: C.amberFaint },
   roll: { fontSize: 14, fontWeight: '700', color: C.ink },
   name: { fontSize: 11, color: C.muted },
   total: { fontSize: 14, fontWeight: '700', color: C.ink },

@@ -7,7 +7,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useAdmin } from '../context/AdminContext';
 import { contactHours } from '../data/routineUtils';
-import { Sheet, OptionRow, Button, Segmented, Badge, Chip, TypeBadge, SearchBox } from './ui';
+import { Sheet, OptionRow, Button, Segmented, Badge, Chip, TypeBadge, SearchBox } from './headUi';
 import { colors, space } from '../theme';
 
 const sameList = (a, b) => a.length === b.length && a.every((x) => b.includes(x));

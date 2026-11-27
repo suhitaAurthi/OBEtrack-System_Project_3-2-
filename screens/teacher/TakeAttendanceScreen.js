@@ -104,7 +104,8 @@ function Sheet({ session, navigation }) {
   const submit = () => {
     // Make sure every enrolled student has a mark (new retakes, etc.).
     const complete = { ...fill(roster, 'P'), ...sheet };
-    submitAttendance(session.id, complete, teacher.id);
+    // Online, a failed save puts the sheet back as a draft and the banner says why.
+    submitAttendance(session.id, complete, teacher.id).catch(() => {});
     setDirty(false);
     navigation.goBack();
   };
@@ -367,7 +368,7 @@ function RollCall({ roster, sheet, setMark }) {
         <View style={s.callCard}>
           <Text style={s.callRoll}>{st.roll}</Text>
           <Text style={s.callName}>{st.name}</Text>
-          {st.retake && <Pill label="Retake student" color="#7C3AED" soft="#EDE9FE" style={{ alignSelf: 'center', marginTop: 6 }} />}
+          {st.retake && <Pill label="Retake student" color={C.violet} soft={C.violetSoft} style={{ alignSelf: 'center', marginTop: 6 }} />}
           <View style={{ alignSelf: 'center', marginTop: 10 }}>
             <Pill label={`Currently: ${MARK[mark].label}`} color={MARK[mark].color} soft={MARK[mark].soft} />
           </View>
@@ -496,7 +497,7 @@ const s = StyleSheet.create({
     paddingVertical: 7,
     marginBottom: 8,
   },
-  draftText: { fontSize: 12, color: '#92400E', flex: 1 },
+  draftText: { fontSize: 12, color: C.amber, flex: 1 },
   discard: { fontSize: 12, fontWeight: '700', color: C.red, marginLeft: 8 },
   flash: { fontSize: 12, color: C.green, fontWeight: '700', marginBottom: 6 },
   stamp: { fontSize: 11, color: C.muted, marginBottom: 6 },

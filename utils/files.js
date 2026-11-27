@@ -34,6 +34,41 @@ export async function saveAndShare(bytes, fileName, mime = XLSX_MIME) {
   return { ok: true, message: `Saved to ${file.uri}` };
 }
 
+export const DOC_TYPES = [
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+];
+
+// pickDocument() → { name, size, mime, uri, webFile } or null — a report to
+// upload (PDF or Word). The file itself is read by the upload, not here.
+export async function pickDocument() {
+  if (Platform.OS === 'web') {
+    return new Promise((resolve) => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.pdf,.doc,.docx';
+      input.onchange = () => {
+        const f = input.files && input.files[0];
+        resolve(f ? { name: f.name, size: f.size, mime: f.type || 'application/pdf', uri: URL.createObjectURL(f), webFile: f } : null);
+      };
+      input.click();
+    });
+  }
+  const DocumentPicker = require('expo-document-picker');
+  const res = await DocumentPicker.getDocumentAsync({ type: DOC_TYPES, copyToCacheDirectory: true, multiple: false });
+  if (res.canceled || !res.assets || !res.assets.length) return null;
+  const a = res.assets[0];
+  return { name: a.name || 'document.pdf', size: a.size || null, mime: a.mimeType || 'application/pdf', uri: a.uri };
+}
+
+export function formatSize(bytes) {
+  if (!bytes) return '';
+  if (bytes < 1024) return `${bytes} bytes`;
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
 // pickXlsx() → { name, bytes } or null when the user cancels.
 export async function pickXlsx() {
   if (Platform.OS === 'web') {

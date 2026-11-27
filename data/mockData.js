@@ -44,7 +44,7 @@ export const INITIAL_TEACHERS = [
   { id: 't2', name: 'Dr. Shirin Akter', designation: 'Professor', email: 'shirin@cse.kuet.ac.bd', phone: '01711-000102', status: 'active' },
   { id: 't3', name: 'Md. Jashim Uddin', designation: 'Associate Professor', email: 'jashim@cse.kuet.ac.bd', phone: '01711-000103', status: 'active' },
   { id: 't4', name: 'Dr. Farhana Rahman', designation: 'Associate Professor', email: 'farhana@cse.kuet.ac.bd', phone: '01711-000104', status: 'active' },
-  { id: 't5', name: 'Dr. Mahbub Alam', designation: 'Professor', email: 'mahbub@cse.kuet.ac.bd', phone: '01711-000105', status: 'active' },
+  { id: 't5', name: 'Prof. Dr. Anwar Hossain', designation: 'Professor', email: 'head@cse.kuet.ac.bd', phone: '01711-000105', status: 'active' },
   { id: 't6', name: 'Nasima Begum', designation: 'Assistant Professor', email: 'nasima@cse.kuet.ac.bd', phone: '01711-000106', status: 'active' },
   { id: 't7', name: 'Sadia Islam', designation: 'Assistant Professor', email: 'sadia@cse.kuet.ac.bd', phone: '01711-000107', status: 'active' },
   { id: 't8', name: 'Md. Arifur Rahman', designation: 'Assistant Professor', email: 'arif@cse.kuet.ac.bd', phone: '01711-000108', status: 'active' },

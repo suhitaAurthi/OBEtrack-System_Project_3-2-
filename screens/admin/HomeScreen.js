@@ -11,7 +11,7 @@ import { useAdmin, timeAgo } from '../../context/AdminContext';
 import { DEPARTMENT, DUTY_TYPES, readinessOf } from '../../data/mockData';
 import { DAY_NAMES, periodByKey } from '../../data/routineUtils';
 import Icon from '../../components/Icon';
-import { Section, Row, ProgressBar, Button } from '../../components/ui';
+import { Section, Row, ProgressBar, Button } from '../../components/headUi';
 import { ReviewSheet } from '../../components/Review';
 import MyTeaching from '../../components/MyTeaching';
 import { colors, space, radius } from '../../theme';

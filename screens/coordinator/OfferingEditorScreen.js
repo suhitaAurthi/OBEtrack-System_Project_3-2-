@@ -71,9 +71,18 @@ export default function OfferingEditorScreen({ route, navigation }) {
     if (!slot.group) return;
     setRoutine((r) => [...r, { group: slot.group, day: slot.day, period: slot.period, length: slotLength }].sort((a, b) => a.day - b.day || a.period - b.period));
   };
-  const send = () => {
-    saveOffering(draft);
-    navigation.goBack();
+  const [sendError, setSendError] = useState('');
+  const [sending, setSending] = useState(false);
+  const send = async () => {
+    setSending(true);
+    setSendError('');
+    try {
+      await saveOffering(draft);
+      navigation.goBack();
+    } catch (e) {
+      setSendError(e.message || 'Could not send it to the head.');
+      setSending(false);
+    }
   };
   const st = existing ? STATUS[existing.status] : null;
   const curr = draft.courseId ? CURRICULUM.find((c) => c.id === draft.courseId) : null;
@@ -162,7 +171,8 @@ export default function OfferingEditorScreen({ route, navigation }) {
         </Notice>
       ))}
 
-      <Button title={existing ? 'Save and send to head' : 'Send to head for approval'} onPress={send} disabled={errors.length > 0} style={{ marginTop: 6 }} />
+      {!!sendError && <Notice kind="error">{sendError}</Notice>}
+      <Button title={existing ? 'Save and send to head' : 'Send to head for approval'} onPress={send} loading={sending} disabled={errors.length > 0} style={{ marginTop: 6 }} />
       {existing && existing.status !== 'approved' && !confirmDelete && (
         <Button title="Delete this offering" kind="danger" onPress={() => setConfirmDelete(true)} style={{ marginTop: 10 }} />
       )}
@@ -171,7 +181,7 @@ export default function OfferingEditorScreen({ route, navigation }) {
           <Text style={s.small}>Delete {existing.code} for {existing.batchId}? It hasn't been approved, so no marks or attendance are lost.</Text>
           <View style={{ flexDirection: 'row', marginTop: 10 }}>
             <Button small kind="secondary" title="Keep" onPress={() => setConfirmDelete(false)} style={{ flex: 1, marginRight: 8 }} />
-            <Button small kind="danger" title="Delete" onPress={() => { deleteOffering(existing.id); navigation.goBack(); }} style={{ flex: 1 }} />
+            <Button small kind="danger" title="Delete" onPress={() => { deleteOffering(existing.id).then(() => navigation.goBack()).catch((e) => setSendError(e.message)); }} style={{ flex: 1 }} />
           </View>
         </Card>
       )}

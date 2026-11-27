@@ -3,7 +3,7 @@
 // Root stack → StudentPortal (this) → its own stack: tabs + detail screens.
 import React, { useMemo } from 'react';
 import { Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { useDepartment } from '../../context/DepartmentContext';
+import { useDepartment, useSignOut } from '../../context/DepartmentContext';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { StudentContext, useStudent } from '../../context/StudentContext';
@@ -25,7 +25,7 @@ function StudentTabs() {
   const { logout } = useStudent();
   return (
     <Tab.Navigator screenOptions={tabOptions(logout)}>
-      <Tab.Screen name="Home" component={StudentHomeScreen} options={{ title: 'Dashboard', tabBarLabel: 'Home' }} />
+      <Tab.Screen name="Home" component={StudentHomeScreen} options={{ title: 'Dashboard', tabBarLabel: 'Home', headerShown: false }} />
       <Tab.Screen name="Courses" component={StudentCoursesScreen} options={{ title: 'My Courses', tabBarLabel: 'Courses' }} />
       <Tab.Screen name="Projects" component={StudentProjectScreen} options={{ title: 'My Project', tabBarLabel: 'Project' }} />
       <Tab.Screen name="Teachers" component={StudentTeachersScreen} options={{ title: 'My Teachers', tabBarLabel: 'Teachers' }} />
@@ -39,18 +39,19 @@ export default function StudentPortal({ route, navigation }) {
   // as a param, so a student can't open somebody else's records.
   const roll = route.params?.roll || '2207021';
 
-  const { offerings, projectMarks } = useDepartment();
+  const { offerings, projectMarks, projectInfo } = useDepartment();
+  const signOut = useSignOut(navigation);
   const value = useMemo(() => {
     const student = findStudent(roll);
     return {
       student,
       myOfferings: student ? enrolledOfferings(student) : [],
-      project: student ? myProject(student, projectMarks) : null,
-      logout: () => navigation.replace('Login'),
+      project: student ? myProject(student, projectMarks, projectInfo) : null,
+      logout: signOut,
     };
     // offerings: enrolment changes when the head approves a course
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roll, navigation, offerings, projectMarks]);
+  }, [roll, navigation, offerings, projectMarks, projectInfo, signOut]);
 
   if (!value.student) {
     return (

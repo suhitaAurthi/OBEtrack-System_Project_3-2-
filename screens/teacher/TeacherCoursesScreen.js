@@ -2,10 +2,12 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAttendance, useTeacher } from '../../context/AttendanceContext';
-import { Screen, PageHeader, Card, MenuRow, SectionTitle, TypeBadge, Bar, C, Button, STATUS_COLORS } from '../../components/ui';
+import { Screen, Card, MenuRow, SectionTitle, TypeBadge, Bar, C, Button, STATUS_COLORS } from '../../components/ui';
 import { teamsSupervisedBy } from '../../utils/projects';
 import { offeringSubtitle, summarizeOffering, attendanceStatus, groupSizes, shortGroup } from '../../utils/attendance';
 import { facultyById, groupsFor, WEEKDAY_NAMES } from '../../data/attendanceData';
+
+const pageIntro = { fontSize: 13, color: C.muted, lineHeight: 18, marginBottom: 14 };
 
 export default function TeacherCoursesScreen({ navigation }) {
   const { teacher, myOfferings, pastOfferings } = useTeacher();
@@ -14,10 +16,10 @@ export default function TeacherCoursesScreen({ navigation }) {
 
   return (
     <Screen>
-      <PageHeader
-        title="My Courses"
-        subtitle={`${myOfferings.length} course${myOfferings.length === 1 ? '' : 's'} assigned to you this term. Tap one for attendance, marks and CO/PO attainment.`}
-      />
+      {/* The tab header already says "My Courses"; this line explains the page. */}
+      <Text style={pageIntro}>
+        {`${myOfferings.length} course${myOfferings.length === 1 ? '' : 's'} assigned to you this term. Tap one for attendance, marks and CO/PO attainment.`}
+      </Text>
       {myOfferings.map((o) => {
         const sum = summarizeOffering(o, sessionsFor(o.id));
         const avgColor = STATUS_COLORS[attendanceStatus(sum.avg, sum.held)].color;

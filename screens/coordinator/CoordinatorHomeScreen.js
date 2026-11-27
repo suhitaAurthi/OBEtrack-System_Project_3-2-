@@ -10,7 +10,7 @@ import { useAdmin, timeAgo } from '../../context/AdminContext';
 import { targetLabel } from '../../data/changes';
 import { DAY_NAMES, periodByKey } from '../../data/routineUtils';
 import Icon from '../../components/Icon';
-import { Section, Row, Button, Badge } from '../../components/ui';
+import { Section, Row, Button, Badge } from '../../components/headUi';
 import { ChangeCard } from '../../components/Review';
 import MyTeaching from '../../components/MyTeaching';
 import { colors, space } from '../../theme';

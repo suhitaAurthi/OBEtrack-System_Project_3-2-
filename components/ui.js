@@ -1,42 +1,7 @@
-<<<<<<< HEAD
-// ui.js
-// Shared building blocks for the admin portal.
-import React from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  ScrollView,
-  Modal,
-  TextInput,
-  StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-} from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import Icon from './Icon';
-import { colors, typeColors, radius, space } from '../theme';
-
-export function Screen({ children, edges = ['top'], style }) {
-  return (
-    <SafeAreaView edges={edges} style={[{ flex: 1, backgroundColor: colors.paper }, style]}>
-      {children}
-    </SafeAreaView>
-  );
-}
-
-// Light page header used at the top of each tab.
-export function PageHeader({ title, subtitle, right }) {
-  return (
-    <View style={styles.pageHeader}>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.pageTitle}>{title}</Text>
-        {subtitle ? <Text style={styles.pageSubtitle}>{subtitle}</Text> : null}
-=======
-// ui.js — the shared building blocks of every portal (admin, coordinator,
-// teacher, student). Styled after the admin screens: see theme.js.
-import React, { useState } from 'react';
+// ui.js — the building blocks of the teacher and student portals.
+// Same look as the head and coordinator portals (components/headUi.js):
+// both read the one palette in theme.js.
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -50,7 +15,11 @@ import {
   Platform,
 } from 'react-native';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
-import { C, RADIUS, SPACE, FONT } from '../theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
+import { setStatusBarStyle } from 'expo-status-bar';
+import Icon from './Icon';
+import { C, RADIUS, SPACE, FONT, typeColors } from '../theme';
 
 export { C, RADIUS, SPACE, FONT };
 
@@ -86,57 +55,66 @@ export function PageHeader({ title, subtitle, right }) {
       <View style={{ flex: 1 }}>
         <Text style={s.header}>{title}</Text>
         {!!subtitle && <Text style={s.headerSub}>{subtitle}</Text>}
->>>>>>> 0762fc6 (added backend portions)
       </View>
       {right}
     </View>
   );
 }
 
-<<<<<<< HEAD
-export function IconButton({ name, onPress, color = colors.ink, label, style }) {
+// The navy band at the top of each portal's home screen, the same as the
+// head and coordinator home screens. Put <InkStatusArea /> above the
+// ScrollView and the band as the ScrollView's first child.
+export function InkStatusArea() {
+  const insets = useSafeAreaInsets();
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle('light');
+      return () => setStatusBarStyle('dark');
+    }, [])
+  );
+  return <View style={{ height: insets.top, backgroundColor: C.navy }} />;
+}
+
+export function PortalBand({ kicker, title, subtitle, onLogout, logoutLabel = 'Log out', children }) {
+  const isBack = logoutLabel !== 'Log out';
   return (
-    <TouchableOpacity
-      onPress={onPress}
-      style={[styles.iconBtn, style]}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={8}
-    >
-      <Icon name={name} size={20} color={color} />
-=======
+    <View style={s.band}>
+      <View style={s.bandTop}>
+        <Text style={s.bandKicker} numberOfLines={1}>{kicker}</Text>
+        {onLogout ? (
+          <TouchableOpacity onPress={onLogout} style={s.bandBtn} accessibilityRole="button" accessibilityLabel={logoutLabel}>
+            {isBack ? <Text style={s.bandBtnText}>{logoutLabel}</Text> : <Icon name="logout" size={20} color="#fff" />}
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      <Text style={s.bandTitle}>{title}</Text>
+      {!!subtitle && <Text style={s.bandSub}>{subtitle}</Text>}
+      {children}
+    </View>
+  );
+}
+
 export function LogoutButton({ onPress, label = 'Log out' }) {
   return (
     <TouchableOpacity style={s.logout} onPress={onPress}>
       <Text style={s.logoutText}>{label}</Text>
->>>>>>> 0762fc6 (added backend portions)
     </TouchableOpacity>
   );
 }
 
-<<<<<<< HEAD
-// A titled group of rows on a white sheet.
-export function Section({ title, action, onAction, children, style, flush }) {
-  return (
-    <View style={[{ marginTop: space.xl }, style]}>
-      {(title || action) && (
-        <View style={styles.sectionHead}>
-          <Text style={styles.sectionTitle}>{title}</Text>
-          {action ? (
-            <TouchableOpacity onPress={onAction} hitSlop={8}>
-              <Text style={styles.sectionAction}>{action}</Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
-      )}
-      <View style={[styles.sheet, flush && { paddingVertical: 0 }]}>{children}</View>
-=======
 // Same navigator options for every portal's bottom tabs and stack screens.
+// The header sits on the page colour with no bar or shadow, and the tab bar
+// matches the head and coordinator portals.
 export function tabOptions(logout, logoutLabel) {
   return ({ route }) => ({
     tabBarActiveTintColor: C.blue,
     tabBarInactiveTintColor: C.faint,
-    headerTitleStyle: { fontWeight: '700', color: C.ink },
+    tabBarStyle: { backgroundColor: C.card, borderTopColor: C.line },
+    tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+    headerStyle: { backgroundColor: C.bg },
+    headerShadowVisible: false,
+    headerTitleAlign: 'left',
+    headerTitleStyle: { fontWeight: '800', fontSize: 20, color: C.ink },
     sceneStyle: { backgroundColor: C.bg },
     tabBarIcon: ({ color }) => <TabIcon name={route.name.toLowerCase()} color={color} />,
     headerRight: () => <LogoutButton onPress={logout} label={logoutLabel} />,
@@ -145,7 +123,9 @@ export function tabOptions(logout, logoutLabel) {
 
 export const stackOptions = {
   headerTintColor: C.ink,
-  headerTitleStyle: { fontWeight: '700' },
+  headerStyle: { backgroundColor: C.bg },
+  headerShadowVisible: false,
+  headerTitleStyle: { fontWeight: '700', color: C.ink },
   contentStyle: { backgroundColor: C.bg },
   headerBackTitle: 'Back',
 };
@@ -167,43 +147,10 @@ export function Pill({ label, color = C.text, soft = C.slateSoft, style }) {
   return (
     <View style={[s.pill, { backgroundColor: soft }, style]}>
       <Text style={[s.pillText, { color }]}>{label}</Text>
->>>>>>> 0762fc6 (added backend portions)
     </View>
   );
 }
 
-<<<<<<< HEAD
-export function Row({ left, title, subtitle, right, onPress, last, children, chevron = !!onPress }) {
-  const Wrapper = onPress ? TouchableOpacity : View;
-  return (
-    <Wrapper onPress={onPress} style={[styles.row, !last && styles.rowDivider]} activeOpacity={0.6}>
-      {left ? <View style={{ marginRight: space.md }}>{left}</View> : null}
-      <View style={{ flex: 1 }}>
-        {title ? <Text style={styles.rowTitle}>{title}</Text> : null}
-        {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
-        {children}
-      </View>
-      {right ? <View style={{ marginLeft: space.sm }}>{right}</View> : null}
-      {chevron ? <Icon name="chevron" size={16} color={colors.faint} /> : null}
-    </Wrapper>
-  );
-}
-
-export function Chip({ label, active, onPress, tone = 'primary', small }) {
-  const activeBg = tone === 'ink' ? colors.ink : colors.primary;
-  return (
-    <TouchableOpacity
-      onPress={onPress}
-      style={[
-        styles.chip,
-        small && styles.chipSmall,
-        active && { backgroundColor: activeBg, borderColor: activeBg },
-      ]}
-      accessibilityRole="button"
-      accessibilityState={{ selected: !!active }}
-    >
-      <Text style={[styles.chipText, small && { fontSize: 12 }, active && { color: '#fff' }]}>{label}</Text>
-=======
 const SESSION_PILL = {
   taken: { color: C.green, soft: C.greenSoft },
   draft: { color: C.amber, soft: C.amberSoft },
@@ -216,10 +163,21 @@ export function SessionPill({ status, label }) {
   return <Pill label={label} color={c.color} soft={c.soft} />;
 }
 
+// Same colours as the head and coordinator portals' course badges.
 export function TypeBadge({ type }) {
-  if (type === 'lab') return <Pill label="Lab" color={C.violet} soft={C.violetSoft} />;
-  if (type === 'project') return <Pill label="Project" color={C.amber} soft={C.amberSoft} />;
-  return <Pill label="Theory" color={C.blue} soft={C.blueSoft} />;
+  if (type === 'lab') return <Pill label="Lab" color={typeColors.Lab.fg} soft={typeColors.Lab.bg} />;
+  if (type === 'project') return <Pill label="Project" color={typeColors.Project.fg} soft={typeColors.Project.bg} />;
+  return <Pill label="Theory" color={typeColors.Theory.fg} soft={typeColors.Theory.bg} />;
+}
+
+// For a project shown outside a course list (student portal).
+export function ProjectBadge({ style }) {
+  return <Pill label="Project" color={typeColors.Project.fg} soft={typeColors.Project.bg} style={style} />;
+}
+
+// A retake student, wherever one is listed.
+export function RetakeBadge({ label = 'Retake', style }) {
+  return <Pill label={label} color={C.violet} soft={C.violetSoft} style={style} />;
 }
 
 const BUTTON_KINDS = {
@@ -244,52 +202,25 @@ export function Button({ title, onPress, kind = 'primary', disabled, style, smal
       ) : (
         <Text style={[s.btnText, small && s.btnTextSmall, { color: k.fg }]}>{title}</Text>
       )}
->>>>>>> 0762fc6 (added backend portions)
     </TouchableOpacity>
   );
 }
 
-<<<<<<< HEAD
-export function ChipRow({ children, style }) {
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={[{ gap: space.sm, paddingHorizontal: space.xl }, style]}
-    >
-      {children}
-    </ScrollView>
-  );
-}
-
-export function Segmented({ options, value, onChange, style }) {
-  return (
-    <View style={[styles.segment, style]}>
-=======
 export function Segmented({ options, value, onChange, style }) {
   return (
     <View style={[s.seg, style]}>
->>>>>>> 0762fc6 (added backend portions)
       {options.map((o) => {
         const active = o.value === value;
         return (
           <TouchableOpacity
             key={o.value}
             onPress={() => onChange(o.value)}
-<<<<<<< HEAD
-            style={[styles.segmentItem, active && styles.segmentItemActive]}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-          >
-            <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{o.label}</Text>
-=======
             style={[s.segItem, active && s.segItemActive]}
             activeOpacity={0.8}
           >
             <Text style={[s.segText, active && s.segTextActive]} numberOfLines={1}>
               {o.label}
             </Text>
->>>>>>> 0762fc6 (added backend portions)
           </TouchableOpacity>
         );
       })}
@@ -297,23 +228,6 @@ export function Segmented({ options, value, onChange, style }) {
   );
 }
 
-<<<<<<< HEAD
-export function Button({ label, onPress, variant = 'primary', icon, small, style, disabled }) {
-  const v = buttonVariants[variant];
-  return (
-    <TouchableOpacity
-      onPress={onPress}
-      disabled={disabled}
-      style={[styles.button, small && styles.buttonSmall, { backgroundColor: v.bg, borderColor: v.border }, disabled && { opacity: 0.45 }, style]}
-      accessibilityRole="button"
-    >
-      {icon ? (
-        <View style={{ flexShrink: 0 }}>
-          <Icon name={icon} size={small ? 16 : 18} color={v.fg} />
-        </View>
-      ) : null}
-      <Text style={[styles.buttonText, small && { fontSize: 13 }, { color: v.fg }]} numberOfLines={1}>{label}</Text>
-=======
 export function Chip({ label, active, onPress, color = C.blue, style }) {
   return (
     <TouchableOpacity
@@ -322,162 +236,27 @@ export function Chip({ label, active, onPress, color = C.blue, style }) {
       style={[s.chip, active && { backgroundColor: color, borderColor: color }, style]}
     >
       <Text style={[s.chipText, active && { color: '#fff' }]}>{label}</Text>
->>>>>>> 0762fc6 (added backend portions)
     </TouchableOpacity>
   );
 }
 
-<<<<<<< HEAD
-const buttonVariants = {
-  primary: { bg: colors.primary, fg: '#fff', border: colors.primary },
-  secondary: { bg: colors.surface, fg: colors.ink, border: colors.line },
-  soft: { bg: colors.primarySoft, fg: colors.primary, border: colors.primarySoft },
-  danger: { bg: colors.brickSoft, fg: colors.brick, border: colors.brickSoft },
-};
-
-export function TypeBadge({ type: courseType }) {
-  const t = typeColors[courseType] || typeColors.Theory;
-  return (
-    <View style={[styles.badge, { backgroundColor: t.bg }]}>
-      <Text style={[styles.badgeText, { color: t.fg }]}>{courseType}</Text>
-=======
 export function Bar({ pct, color, height = 6 }) {
   return (
     <View style={[s.barTrack, { height }]}>
       <View style={[s.barFill, { width: `${Math.max(0, Math.min(100, pct || 0))}%`, backgroundColor: color, height }]} />
->>>>>>> 0762fc6 (added backend portions)
     </View>
   );
 }
 
-<<<<<<< HEAD
-const tones = {
-  neutral: { bg: colors.lineSoft, fg: colors.muted },
-  good: { bg: colors.primarySoft, fg: colors.primary },
-  warn: { bg: colors.amberSoft, fg: colors.amber },
-  bad: { bg: colors.brickSoft, fg: colors.brick },
-  ink: { bg: colors.ink, fg: '#fff' },
-};
-
-export function Badge({ label, tone = 'neutral' }) {
-  const t = tones[tone];
-  return (
-    <View style={[styles.badge, { backgroundColor: t.bg }]}>
-      <Text style={[styles.badgeText, { color: t.fg }]}>{label}</Text>
-=======
 export function Stat({ value, label, color = C.ink }) {
   return (
     <View style={s.stat}>
       <Text style={[s.statValue, { color }]}>{value}</Text>
       <Text style={s.statLabel}>{label}</Text>
->>>>>>> 0762fc6 (added backend portions)
     </View>
   );
 }
 
-<<<<<<< HEAD
-export function initials(name = '') {
-  const parts = name.replace(/^(Dr\.|Md\.)\s*/g, '').split(' ').filter(Boolean);
-  return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase();
-}
-
-export function Avatar({ name, size = 36, muted }) {
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        backgroundColor: muted ? colors.lineSoft : colors.ink,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <Text style={{ color: muted ? colors.muted : '#fff', fontWeight: '700', fontSize: size * 0.36 }}>
-        {initials(name)}
-      </Text>
-    </View>
-  );
-}
-
-export function ProgressBar({ value, max = 100, tone = 'good', height = 6, marker }) {
-  const pct = Math.max(0, Math.min(1, max ? value / max : 0));
-  const fg = tone === 'bad' ? colors.brick : tone === 'warn' ? colors.amber : colors.primary;
-  return (
-    <View style={{ height, borderRadius: height, backgroundColor: colors.lineSoft, overflow: 'visible' }}>
-      <View style={{ width: `${pct * 100}%`, height, borderRadius: height, backgroundColor: fg }} />
-      {marker != null ? (
-        <View
-          style={{
-            position: 'absolute',
-            left: `${Math.min(1, marker / max) * 100}%`,
-            top: -3,
-            width: 2,
-            height: height + 6,
-            backgroundColor: colors.ink,
-          }}
-        />
-      ) : null}
-    </View>
-  );
-}
-
-export function EmptyState({ title, body, action, onAction }) {
-  return (
-    <View style={styles.empty}>
-      <Text style={styles.emptyTitle}>{title}</Text>
-      {body ? <Text style={styles.emptyBody}>{body}</Text> : null}
-      {action ? <Button label={action} onPress={onAction} small variant="soft" style={{ marginTop: space.md }} /> : null}
-    </View>
-  );
-}
-
-// Bottom sheet modal with a title bar, scrollable body and a footer.
-export function Sheet({ visible, title, subtitle, onClose, children, footer }) {
-  const insets = useSafeAreaInsets();
-  return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <View style={styles.overlay}>
-          <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
-          <View style={[styles.sheetBox, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
-            <View style={styles.sheetHandle} />
-            <View style={styles.sheetHead}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.sheetTitle}>{title}</Text>
-                {subtitle ? <Text style={styles.pageSubtitle}>{subtitle}</Text> : null}
-              </View>
-              <IconButton name="close" onPress={onClose} label="Close" />
-            </View>
-            <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ paddingBottom: space.md }} keyboardShouldPersistTaps="handled">
-              {children}
-            </ScrollView>
-            {footer ? <View style={styles.sheetFooter}>{footer}</View> : null}
-          </View>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
-  );
-}
-
-// Checkbox-style option used inside sheets.
-export function OptionRow({ title, subtitle, selected, onPress, right, multi = true, last }) {
-  return (
-    <TouchableOpacity
-      onPress={onPress}
-      style={[styles.optionRow, !last && styles.rowDivider]}
-      accessibilityRole={multi ? 'checkbox' : 'radio'}
-      accessibilityState={{ checked: !!selected }}
-    >
-      <View style={[multi ? styles.check : styles.radio, selected && styles.checkOn]}>
-        {selected ? <Icon name="check" size={14} color="#fff" strokeWidth={2.6} /> : null}
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.rowTitle}>{title}</Text>
-        {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
-      </View>
-      {right}
-=======
 export function SectionTitle({ children, right }) {
   return (
     <View style={s.sectionRow}>
@@ -494,10 +273,10 @@ export function Label({ children, style }) {
 
 export function Notice({ kind = 'info', children, style }) {
   const map = {
-    info: { bg: C.blueSoft, fg: '#1E40AF' },
-    warn: { bg: C.amberSoft, fg: '#92400E' },
-    error: { bg: C.redSoft, fg: '#991B1B' },
-    ok: { bg: C.greenSoft, fg: '#166534' },
+    info: { bg: typeColors.Theory.bg, fg: typeColors.Theory.fg },
+    warn: { bg: C.amberSoft, fg: C.amber },
+    error: { bg: C.redSoft, fg: C.red },
+    ok: { bg: C.greenSoft, fg: C.green },
   }[kind];
   return (
     <View style={[s.notice, { backgroundColor: map.bg }, style]}>
@@ -611,173 +390,20 @@ export function MenuRow({ title, sub, onPress, right, tone, last }) {
       </View>
       {right}
       {onPress && <Text style={s.chev}>›</Text>}
->>>>>>> 0762fc6 (added backend portions)
     </TouchableOpacity>
   );
 }
 
-<<<<<<< HEAD
-export function Field({ label, style, ...props }) {
-  return (
-    <View style={[{ marginBottom: space.md }, style]}>
-      <Text style={styles.fieldLabel}>{label}</Text>
-      <TextInput placeholderTextColor={colors.faint} style={[styles.input, props.multiline && { minHeight: 90, textAlignVertical: 'top' }]} {...props} />
-=======
 // A label / value line inside a card.
 export function InfoRow({ label, value, valueColor, last }) {
   return (
     <View style={[s.info, last && { borderBottomWidth: 0 }]}>
       <Text style={s.infoLabel}>{label}</Text>
       <Text style={[s.infoValue, valueColor && { color: valueColor }]}>{value}</Text>
->>>>>>> 0762fc6 (added backend portions)
     </View>
   );
 }
 
-<<<<<<< HEAD
-export function SearchBox({ value, onChangeText, placeholder }) {
-  return (
-    <View style={styles.search}>
-      <Icon name="search" size={18} color={colors.faint} />
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={colors.faint}
-        style={{ flex: 1, marginLeft: space.sm, fontSize: 14, color: colors.text, paddingVertical: 10 }}
-        autoCorrect={false}
-      />
-      {value ? <IconButton name="close" onPress={() => onChangeText('')} label="Clear search" style={{ padding: 2 }} /> : null}
-    </View>
-  );
-}
-
-export function Stepper({ value, onChange, step = 1, min = 0, max = 100, suffix = '' }) {
-  return (
-    <View style={styles.stepper}>
-      <TouchableOpacity onPress={() => onChange(Math.max(min, value - step))} style={styles.stepBtn} accessibilityRole="button" accessibilityLabel="Decrease">
-        <Text style={styles.stepBtnText}>−</Text>
-      </TouchableOpacity>
-      <Text style={styles.stepValue}>{value}{suffix}</Text>
-      <TouchableOpacity onPress={() => onChange(Math.min(max, value + step))} style={styles.stepBtn} accessibilityRole="button" accessibilityLabel="Increase">
-        <Text style={styles.stepBtnText}>+</Text>
-      </TouchableOpacity>
-    </View>
-  );
-}
-
-export const styles = StyleSheet.create({
-  pageHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    paddingHorizontal: space.xl,
-    paddingTop: space.lg,
-    paddingBottom: space.md,
-  },
-  pageTitle: { fontSize: 26, fontWeight: '800', color: colors.ink, letterSpacing: -0.3 },
-  pageSubtitle: { fontSize: 13, color: colors.muted, marginTop: 2 },
-  iconBtn: { padding: 8, borderRadius: radius.pill },
-  sectionHead: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    paddingHorizontal: space.xl,
-    marginBottom: space.sm,
-  },
-  sectionTitle: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  sectionAction: { fontSize: 13, fontWeight: '700', color: colors.primary },
-  sheet: {
-    backgroundColor: colors.surface,
-    marginHorizontal: space.lg,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
-    paddingHorizontal: space.lg,
-  },
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.md },
-  rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  rowTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
-  rowSubtitle: { fontSize: 12.5, color: colors.muted, marginTop: 2, lineHeight: 17 },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.surface,
-  },
-  chipSmall: { paddingHorizontal: 10, paddingVertical: 5 },
-  chipText: { fontSize: 13, fontWeight: '600', color: colors.inkSoft },
-  segment: {
-    flexDirection: 'row',
-    backgroundColor: colors.lineSoft,
-    borderRadius: radius.md,
-    padding: 3,
-    marginHorizontal: space.xl,
-  },
-  segmentItem: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 8 },
-  segmentItemActive: { backgroundColor: colors.surface, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
-  segmentText: { fontSize: 13, fontWeight: '600', color: colors.muted },
-  segmentTextActive: { color: colors.ink },
-  button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 13,
-    paddingHorizontal: space.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-  },
-  buttonSmall: { paddingVertical: 8, paddingHorizontal: 12 },
-  buttonText: { fontSize: 15, fontWeight: '700' },
-  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.sm, alignSelf: 'flex-start' },
-  badgeText: { fontSize: 11.5, fontWeight: '700' },
-  empty: { alignItems: 'center', paddingVertical: space.xxl, paddingHorizontal: space.xl },
-  emptyTitle: { fontSize: 15, fontWeight: '700', color: colors.ink, textAlign: 'center' },
-  emptyBody: { fontSize: 13, color: colors.muted, textAlign: 'center', marginTop: 4, lineHeight: 19 },
-  overlay: { flex: 1, backgroundColor: 'rgba(20, 33, 61, 0.45)' },
-  sheetBox: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    paddingHorizontal: space.xl,
-    maxHeight: '88%',
-  },
-  sheetHandle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.line, marginTop: 8 },
-  sheetHead: { flexDirection: 'row', alignItems: 'flex-start', paddingTop: space.md, paddingBottom: space.sm },
-  sheetTitle: { fontSize: 18, fontWeight: '800', color: colors.ink },
-  sheetFooter: { flexDirection: 'row', gap: space.sm, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
-  optionRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
-  check: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: colors.line, marginRight: space.md, alignItems: 'center', justifyContent: 'center' },
-  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.line, marginRight: space.md, alignItems: 'center', justifyContent: 'center' },
-  checkOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  fieldLabel: { fontSize: 13, fontWeight: '600', color: colors.inkSoft, marginBottom: 6 },
-  input: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius.md,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    fontSize: 15,
-    color: colors.text,
-  },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.line,
-    paddingHorizontal: 12,
-    marginHorizontal: space.xl,
-  },
-  stepper: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: radius.md },
-  stepBtn: { paddingHorizontal: 12, paddingVertical: 6 },
-  stepBtnText: { fontSize: 18, fontWeight: '700', color: colors.primary },
-  stepValue: { minWidth: 44, textAlign: 'center', fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
-=======
 // An on/off switch drawn the same on every platform.
 export function Toggle({ value, onChange, label, disabled }) {
   return (
@@ -858,20 +484,35 @@ const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: C.bg },
   pagePad: { padding: SPACE.page, paddingBottom: 40 },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 14 },
-  header: { fontSize: FONT.title, fontWeight: '700', color: C.ink },
+  header: { fontSize: FONT.title, fontWeight: '800', color: C.ink, letterSpacing: -0.3 },
   headerSub: { fontSize: FONT.label, color: C.muted, marginTop: 2, lineHeight: 18 },
   logout: { marginRight: 14 },
+  band: {
+    backgroundColor: C.navy,
+    marginTop: -SPACE.page,
+    marginHorizontal: -SPACE.page,
+    marginBottom: 16,
+    paddingHorizontal: SPACE.page,
+    paddingTop: 8,
+    paddingBottom: 20,
+  },
+  bandTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 },
+  bandKicker: { flex: 1, color: '#AEB8CC', fontSize: 13, fontWeight: '600' },
+  bandBtn: { padding: 8, marginLeft: 8 },
+  bandBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  bandTitle: { color: '#fff', fontSize: 27, fontWeight: '800', letterSpacing: -0.4, marginTop: 8, lineHeight: 32 },
+  bandSub: { color: '#AEB8CC', fontSize: 14, marginTop: 8, lineHeight: 20 },
   logoutText: { color: C.red, fontWeight: '700' },
   card: {
     backgroundColor: C.card,
     borderRadius: RADIUS.card,
     padding: 14,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: C.line,
     marginBottom: SPACE.gap,
   },
-  pill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, alignSelf: 'flex-start' },
-  pillText: { fontSize: 11, fontWeight: '700' },
+  pill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, alignSelf: 'flex-start' },
+  pillText: { fontSize: 11.5, fontWeight: '700' },
   btn: {
     borderRadius: RADIUS.button,
     paddingVertical: 12,
@@ -882,24 +523,24 @@ const s = StyleSheet.create({
   },
   btnSmall: { paddingVertical: 8, paddingHorizontal: 12 },
   btnDisabled: { opacity: 0.45 },
-  btnText: { fontWeight: '700', fontSize: 14 },
-  btnTextSmall: { fontSize: 12 },
+  btnText: { fontWeight: '700', fontSize: 15 },
+  btnTextSmall: { fontSize: 13 },
   seg: { flexDirection: 'row', backgroundColor: C.slateSoft, borderRadius: RADIUS.button, padding: 3 },
-  segItem: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 6 },
-  segItemActive: { backgroundColor: '#fff', shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 3, elevation: 1 },
-  segText: { fontSize: 12, fontWeight: '600', color: C.muted },
+  segItem: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 8 },
+  segItemActive: { backgroundColor: '#fff', shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 2, elevation: 1 },
+  segText: { fontSize: 13, fontWeight: '600', color: C.muted },
   segTextActive: { color: C.ink },
   chip: {
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: RADIUS.chip,
     borderWidth: 1,
-    borderColor: C.lineStrong,
+    borderColor: C.line,
     marginRight: 8,
     marginBottom: 8,
-    backgroundColor: 'transparent',
+    backgroundColor: C.card,
   },
-  chipText: { fontSize: 12, fontWeight: '600', color: C.text },
+  chipText: { fontSize: 13, fontWeight: '600', color: C.text },
   barTrack: { backgroundColor: C.slateSoft, borderRadius: 999, overflow: 'hidden', flex: 1 },
   barFill: { borderRadius: 999 },
   stat: { flex: 1, alignItems: 'center' },
@@ -947,7 +588,7 @@ const s = StyleSheet.create({
   },
   selectText: { flex: 1, fontSize: FONT.body, color: C.ink },
   selectCaret: { fontSize: 14, color: C.muted, marginLeft: 8 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', justifyContent: 'center', padding: 24 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(20,33,61,0.45)', justifyContent: 'center', padding: 24 },
   sheet: { backgroundColor: '#fff', borderRadius: 12, padding: 14, maxHeight: '80%' },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   sheetTitle: { fontSize: 16, fontWeight: '700', color: C.ink, flex: 1 },
@@ -966,5 +607,4 @@ const s = StyleSheet.create({
   toggle: { width: 42, height: 24, borderRadius: 12, backgroundColor: C.lineStrong, padding: 3 },
   knob: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#fff' },
   toggleLabel: { marginLeft: 10, fontSize: 13, color: C.text, flexShrink: 1 },
->>>>>>> 0762fc6 (added backend portions)
 });

@@ -11,7 +11,7 @@ import { AddTeacherSheet } from '../ManageTeachersScreen';
 import { ReviewSheet, ChangeCard, callTeacher, messageTeacher } from '../../components/Review';
 import {
   Section, Row, Avatar, Badge, Segmented, Button, ProgressBar, TypeBadge, EmptyState,
-} from '../../components/ui';
+} from '../../components/headUi';
 import { colors, space } from '../../theme';
 
 export default function TeacherDetailScreen({ route, navigation }) {

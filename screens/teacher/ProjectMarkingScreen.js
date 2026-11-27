@@ -8,14 +8,15 @@ import { useTeacher } from '../../context/AttendanceContext';
 import { useDepartment } from '../../context/DepartmentContext';
 import { Screen, Card, Chip, MarkInput, Pill, SectionTitle, C } from '../../components/ui';
 import { PERFORMANCE_BANDS, RATING_COLOR } from '../../data/studentData';
-import { memberCriteria, memberTotal, projectCourseById, teamsOf } from '../../utils/projects';
+import { memberCriteria, memberTotal, projectCourseById, teamFiles, teamKeyOf, teamsOf } from '../../utils/projects';
+import ProjectFiles from '../../components/ProjectFiles';
 
 const half = (n) => Math.round(n * 2) / 2;
 
 export default function ProjectMarkingScreen({ route, navigation }) {
   const course = projectCourseById(route.params.courseId);
   const { teacher } = useTeacher();
-  const { projectMarks, setProjectMarks } = useDepartment();
+  const { projectMarks, setProjectMarks, projectInfo } = useDepartment();
   const teams = useMemo(() => teamsOf(course).filter((t) => t.supervisorId === teacher.id), [course, teacher.id]);
   const [teamNo, setTeamNo] = useState(teams[0] ? teams[0].teamNo : null);
   const team = teams.find((t) => t.teamNo === teamNo) || teams[0];
@@ -47,12 +48,9 @@ export default function ProjectMarkingScreen({ route, navigation }) {
       <Card>
         <Text style={s.title}>{team.topic.title}</Text>
         <Text style={s.sub}>{team.topic.problem}</Text>
-        {!!team.topic.github && (
-          <TouchableOpacity onPress={() => Linking.openURL(team.topic.github)}>
-            <Text style={s.link}>{team.topic.github.replace('https://', '')}</Text>
-          </TouchableOpacity>
-        )}
       </Card>
+      <SectionTitle>Reports & repository</SectionTitle>
+      <ProjectFiles course={course} teamKey={teamKeyOf(course, team)} files={teamFiles(course, team, projectInfo)} canEdit={false} />
 
       {team.members.map((m) => {
         const criteria = memberCriteria(course, m.roll, projectMarks);

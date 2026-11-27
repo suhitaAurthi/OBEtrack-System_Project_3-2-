@@ -10,7 +10,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, Alert, Linking, StyleSheet } from 'react-native';
 import { useAdmin, timeAgo } from '../context/AdminContext';
 import { describeChange } from '../data/changes';
-import { Sheet, Button, Badge } from './ui';
+import { Sheet, Button, Badge } from './headUi';
 import { colors, space, radius } from '../theme';
 
 export function callTeacher(teacher) {

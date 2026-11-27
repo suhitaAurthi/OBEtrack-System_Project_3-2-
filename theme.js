@@ -1,79 +1,109 @@
-<<<<<<< HEAD
-// theme.js
-// One place for colours, type sizes and spacing so every admin screen
-// looks like part of the same app.
+// theme.js — the one look of OBEtrack.
+//
+// Every portal (head, coordinator, teacher, student) draws from the single
+// palette below: a cool chalk-paper page, navy ink text, chalkboard-green
+// actions, white cards with a hairline border.
+//
+// Two sets of names point at the same values, so both UI kits stay in step:
+//   C, RADIUS, SPACE, FONT        → components/ui.js     (teacher, student)
+//   colors, type, space, radius   → components/headUi.js (head, coordinator)
+// Change a colour here and every portal changes with it.
 
-export const colors = {
-  ink: '#14213D', // header band, primary text
-  inkSoft: '#2A3A5C',
-  paper: '#EEF1EC', // app background (cool, chalk-tinted)
-  surface: '#FFFFFF',
-  line: '#D9DED8',
-  lineSoft: '#E8ECE6',
-  text: '#14213D',
-  muted: '#5B6676',
-  faint: '#8A94A3',
+const PALETTE = {
+  ink: '#14213D', // titles, headings
+  inkSoft: '#2A3A5C', // body text
+  muted: '#5B6676', // secondary text
+  faint: '#8A94A3', // placeholders, empty states
+  line: '#D9DED8', // card and input borders
+  lineStrong: '#C5CCC3', // chip borders, chart axis
+  lineSoft: '#E8ECE6', // tracks, segmented background
+  paper: '#EEF1EC', // page background
+  surface: '#FFFFFF', // cards, inputs
 
-  primary: '#1F6F5C', // chalkboard green: actions, active states
+  primary: '#1F6F5C', // actions, active states, "good"
   primarySoft: '#DCEBE5',
-  amber: '#A86F00', // needs attention
+  primaryFaint: '#EEF6F2',
+  primaryLine: '#B9D8CC',
+  amber: '#A86F00', // needs attention, drafts
   amberSoft: '#F7ECD2',
-  brick: '#B3412E', // clashes, destructive actions
+  amberFaint: '#FCF8EE',
+  brick: '#B3412E', // errors, absences, destructive actions
   brickSoft: '#F6DEDA',
-  onInk: '#FFFFFF',
-  onInkMuted: '#AEB8CC',
+  brickDeep: '#7E2C1F',
+  violet: '#5B4B8A', // retake students
+  violetSoft: '#E7E3F2',
 };
 
-// Course types from the teacher module (Theory / Lab / Project).
+// Course types (Theory / Lab / Project) look the same in every portal.
 export const typeColors = {
   Theory: { fg: '#2D4A7A', bg: '#DFE6F2' },
   Lab: { fg: '#1F6F5C', bg: '#DCEBE5' },
   Project: { fg: '#7A3E6B', bg: '#F0E1EC' },
 };
 
+// ─── Names used by components/ui.js (teacher and student portals) ─────────
+export const C = {
+  ink: PALETTE.ink,
+  text: PALETTE.inkSoft,
+  muted: PALETTE.muted,
+  faint: PALETTE.faint,
+  line: PALETTE.line,
+  lineStrong: PALETTE.lineStrong,
+  bg: PALETTE.paper,
+  card: PALETTE.surface,
+  // "blue" is the action colour: buttons, links, active tabs and chips.
+  blue: PALETTE.primary,
+  blueSoft: PALETTE.primarySoft,
+  blueFaint: PALETTE.primaryFaint,
+  blueLine: PALETTE.primaryLine,
+  green: PALETTE.primary,
+  greenSoft: PALETTE.primarySoft,
+  red: PALETTE.brick,
+  redSoft: PALETTE.brickSoft,
+  redDeep: PALETTE.brickDeep,
+  amber: PALETTE.amber,
+  amberSoft: PALETTE.amberSoft,
+  amberFaint: PALETTE.amberFaint,
+  violet: PALETTE.violet,
+  violetSoft: PALETTE.violetSoft,
+  slateSoft: PALETTE.lineSoft,
+  navy: PALETTE.ink, // login background
+};
+
+export const RADIUS = { card: 10, input: 10, button: 10, chip: 999 };
+export const SPACE = { page: 20, gap: 10 };
+export const FONT = { title: 26, section: 15, body: 14, small: 12, label: 13 };
+
+// ─── Names used by components/headUi.js (head and coordinator portals) ────
+export const colors = {
+  ink: PALETTE.ink,
+  inkSoft: PALETTE.inkSoft,
+  paper: PALETTE.paper,
+  surface: PALETTE.surface,
+  line: PALETTE.line,
+  lineSoft: PALETTE.lineSoft,
+  text: PALETTE.ink,
+  muted: PALETTE.muted,
+  faint: PALETTE.faint,
+
+  primary: PALETTE.primary,
+  primarySoft: PALETTE.primarySoft,
+  amber: PALETTE.amber,
+  amberSoft: PALETTE.amberSoft,
+  brick: PALETTE.brick,
+  brickSoft: PALETTE.brickSoft,
+  onInk: '#FFFFFF',
+  onInkMuted: '#AEB8CC',
+};
+
 export const type = {
-  title: { fontSize: 24, fontWeight: '700', color: colors.text },
+  title: { fontSize: FONT.title, fontWeight: '800', color: colors.text },
   heading: { fontSize: 17, fontWeight: '700', color: colors.text },
-  body: { fontSize: 14, color: colors.text },
-  small: { fontSize: 12, color: colors.muted },
+  body: { fontSize: FONT.body, color: colors.text },
+  small: { fontSize: FONT.small, color: colors.muted },
   code: { fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: 0.2 },
 };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 };
 
 export const radius = { sm: 6, md: 10, lg: 16, pill: 999 };
-=======
-// theme.js — the one look of OBEtrack.
-//
-// These values are the admin portal's (Manage Teachers / Performance
-// screens): light slate page, white bordered cards, blue actions. The
-// teacher, coordinator and student portals read the same tokens through
-// components/ui.js, so every portal looks and behaves the same.
-
-export const C = {
-  ink: '#0F172A', // titles
-  text: '#334155', // body, field labels
-  muted: '#64748B', // secondary text
-  faint: '#94A3B8', // placeholders, empty states
-  line: '#E2E8F0', // card and input borders
-  lineStrong: '#CBD5E1', // chip borders
-  bg: '#F8FAFC', // page background
-  card: '#FFFFFF',
-  blue: '#2563EB',
-  blueSoft: '#DBEAFE',
-  green: '#16A34A',
-  greenSoft: '#DCFCE7',
-  red: '#DC2626',
-  redSoft: '#FEE2E2',
-  amber: '#D97706',
-  amberSoft: '#FEF3C7',
-  violet: '#7C3AED',
-  violetSoft: '#EDE9FE',
-  slateSoft: '#E2E8F0',
-  navy: '#0F172A', // login background
-};
-
-export const RADIUS = { card: 10, input: 8, button: 8, chip: 20 };
-export const SPACE = { page: 20, gap: 10 };
-export const FONT = { title: 22, section: 14, body: 14, small: 12, label: 13 };
->>>>>>> 0762fc6 (added backend portions)

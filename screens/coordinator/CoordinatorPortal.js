@@ -4,6 +4,7 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { stackOptions, tabOptions } from '../../components/ui';
+import { useSignOut } from '../../context/DepartmentContext';
 import AllocationScreen from './AllocationScreen';
 import OfferingEditorScreen from './OfferingEditorScreen';
 import RoutineScreen from '../shared/RoutineScreen';
@@ -18,8 +19,9 @@ const Stack = createNativeStackNavigator();
 
 function CoordinatorTabs({ navigation }) {
   const root = navigation.getParent();
+  const signOut = useSignOut(root);
   return (
-    <Tab.Navigator screenOptions={tabOptions(() => root.replace('Login'))}>
+    <Tab.Navigator screenOptions={tabOptions(signOut)}>
       <Tab.Screen name="Allocation" component={AllocationScreen} options={{ title: 'Allocation' }} />
       <Tab.Screen name="Routine" component={RoutineScreen} options={{ title: 'Routine' }} initialParams={{ editable: true }} />
       <Tab.Screen name="Performance" component={PerformanceScreen} options={{ title: 'Performance' }} />

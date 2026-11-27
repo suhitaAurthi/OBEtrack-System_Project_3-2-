@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, Alert, StyleSheet } from 'react-native';
 import { useAdmin } from '../../context/AdminContext';
-import { Section, Button, Sheet, Field, Chip, Badge, IconButton, EmptyState, OptionRow } from '../../components/ui';
+import { Section, Button, Sheet, Field, Chip, Badge, IconButton, EmptyState, OptionRow } from '../../components/headUi';
 import { colors, space } from '../../theme';
 
 export default function NoticesScreen({ route }) {

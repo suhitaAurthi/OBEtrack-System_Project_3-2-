@@ -1,52 +1,56 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
+  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-<<<<<<< HEAD
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useFocusEffect } from '@react-navigation/native';
-import { colors } from '../theme';
-
-const ROLES = ['Student', 'Teacher', 'Coordinator', 'Head'];
-
-// Hardcoded credentials until the backend auth API is wired up.
-// Head = department head (admin). Coordinator = course and routine coordinator.
-const HARDCODED_USERS = {
-  Head: { username: 'admin', password: 'admin123' },
-  Coordinator: { username: 'coordinator', password: 'coord123' },
-  Teacher: { username: 'teacher', password: 'teacher123' },
-  Student: { username: 'student', password: 'student123' },
-};
-
-export default function LoginScreen({ navigation }) {
-  const [role, setRole] = useState('Head');
-=======
 import { ADMIN_LOGIN, COORDINATOR_LOGIN, FACULTY_PASSWORD, facultyByUsername } from '../data/attendanceData';
 import { STUDENT_PASSWORD } from '../data/studentData';
 import { findStudent } from '../utils/results';
 import { useDepartment } from '../context/DepartmentContext';
-import { C } from '../theme';
+import { colors } from '../theme';
 
-const ROLES = ['Student', 'Teacher', 'Coordinator', 'Admin'];
+// What the user sees → the role name the server expects.
+const ROLES = ['Student', 'Teacher', 'Coordinator', 'Head'];
+const SERVER_ROLE = { Student: 'Student', Teacher: 'Teacher', Coordinator: 'Coordinator', Head: 'Admin' };
 
-// Head (Admin) and Coordinator use fixed ("static") logins; teachers and
-// students sign in with their own username / roll, like KUET automation.
-// Replace with the Laravel auth API (Sanctum) once it exists.
+// Head and Coordinator use fixed ("static") logins; teachers and students
+// sign in with their own username / roll, like KUET automation.
+// Online (EXPO_PUBLIC_API_URL set) the server checks the password and the
+// role (Laravel Sanctum); offline the demo logins below are used.
+
+// Where each role lands after signing in.
+function portalFor(user) {
+  if (user.role === 'admin') return ['AdminDashboard'];
+  if (user.role === 'coordinator') return ['CoordinatorDashboard'];
+  if (user.role === 'teacher') return ['TeacherPortal', { teacherId: user.teacherId }];
+  return ['StudentPortal', { roll: user.roll }];
+}
+
+const HINTS = {
+  Head: 'Demo head login: admin / admin123',
+  Coordinator: 'Demo coordinator login: coordinator / coord123',
+  Teacher: 'Demo teacher login: kamrul / teacher123 (also shirin, jashim, anwar)',
+  Student: 'Demo student login: 2207021 / student123 (any 2K21–2K24 roll works)',
+};
 
 export default function LoginScreen({ navigation }) {
-  const { coordinatorId } = useDepartment();
-  const [role, setRole] = useState('Admin');
->>>>>>> 0762fc6 (added backend portions)
+  const { online, apiUrl, login, session, ready } = useDepartment();
+  const [role, setRole] = useState('Head');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const restored = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -55,54 +59,61 @@ export default function LoginScreen({ navigation }) {
     }, [])
   );
 
-  const handleLogin = () => {
-<<<<<<< HEAD
-    const expected = HARDCODED_USERS[role];
-    if (username === expected.username && password === expected.password) {
-      if (role === 'Head') navigation.replace('AdminDashboard');
-      else if (role === 'Coordinator') navigation.replace('CoordinatorDashboard');
-      else if (role === 'Teacher') navigation.replace('TeacherPortal', {});
-      else Alert.alert('Student portal', 'The student portal isn’t part of this build yet.');
-=======
-    // Faculty (non-admin teachers) sign in with their own username.
-    if (role === 'Teacher') {
-      const teacher = facultyByUsername(username);
-      if (teacher && password === FACULTY_PASSWORD) {
-        navigation.replace('TeacherPortal', { teacherId: teacher.id });
-      } else {
-        Alert.alert('Login failed', 'Incorrect username or password for this role.');
+  // Online: a session saved on this phone signs straight in.
+  useEffect(() => {
+    if (online && ready && session && !restored.current) {
+      restored.current = true;
+      const [name, params] = portalFor(session.user);
+      navigation.replace(name, params);
+    }
+  }, [online, ready, session, navigation]);
+
+  const handleLogin = async () => {
+    setError('');
+    if (online) {
+      if (!username.trim() || !password) {
+        setError('Enter your username and password.');
+        return;
+      }
+      setBusy(true);
+      try {
+        const user = await login(SERVER_ROLE[role], username, password);
+        restored.current = true;
+        const [name, params] = portalFor(user);
+        navigation.replace(name, params);
+      } catch (e) {
+        setError(e.message || 'Could not sign in.');
+        setBusy(false);
       }
       return;
     }
-    // Students sign in with their 7-digit roll (e.g. 2207021).
+    const fail = (msg) => {
+      setError(msg);
+      Alert.alert('Login failed', msg);
+    };
+    const u = username.trim().toLowerCase();
+    if (role === 'Teacher') {
+      const teacher = facultyByUsername(username);
+      if (teacher && password === FACULTY_PASSWORD) navigation.replace('TeacherPortal', { teacherId: teacher.id });
+      else fail('Incorrect username or password for this role.');
+      return;
+    }
     if (role === 'Student') {
       const student = findStudent(username);
-      if (student && password === STUDENT_PASSWORD) {
-        navigation.replace('StudentPortal', { roll: student.roll });
-      } else {
-        Alert.alert('Login failed', 'Use your 7-digit roll as the username, e.g. 2207021.');
-      }
+      if (student && password === STUDENT_PASSWORD) navigation.replace('StudentPortal', { roll: student.roll });
+      else fail('Use your 7-digit roll as the username, e.g. 2207021.');
       return;
     }
     if (role === 'Coordinator') {
-      if (username.trim().toLowerCase() === COORDINATOR_LOGIN.username && password === COORDINATOR_LOGIN.password) {
-        if (!coordinatorId) {
-          Alert.alert('No coordinator', 'The head of the department has not picked a course coordinator yet.');
-          return;
-        }
-        navigation.replace('CoordinatorPortal');
-      } else {
-        Alert.alert('Login failed', 'Incorrect username or password for this role.');
-      }
+      if (u === COORDINATOR_LOGIN.username && password === COORDINATOR_LOGIN.password) navigation.replace('CoordinatorDashboard');
+      else fail('Incorrect username or password for this role.');
       return;
     }
-    if (username.trim().toLowerCase() === ADMIN_LOGIN.username && password === ADMIN_LOGIN.password) {
-      navigation.replace('AdminDashboard');
->>>>>>> 0762fc6 (added backend portions)
-    } else {
-      Alert.alert('Login failed', 'Incorrect username or password for this role.');
-    }
+    if (u === ADMIN_LOGIN.username && password === ADMIN_LOGIN.password) navigation.replace('AdminDashboard');
+    else fail('Incorrect username or password for this role.');
   };
+
+  const waiting = busy || (online && !ready);
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -121,11 +132,14 @@ export default function LoginScreen({ navigation }) {
               <TouchableOpacity
                 key={r}
                 style={[styles.roleChip, role === r && styles.roleChipActive]}
-                onPress={() => setRole(r)}
+                onPress={() => {
+                  setRole(r);
+                  setError('');
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: role === r }}
               >
-                <Text style={[styles.roleChipText, role === r && styles.roleChipTextActive]}>
-                  {r}
-                </Text>
+                <Text style={[styles.roleChipText, role === r && styles.roleChipTextActive]}>{r}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -133,12 +147,8 @@ export default function LoginScreen({ navigation }) {
           <Text style={styles.label}>Username</Text>
           <TextInput
             style={styles.input}
-<<<<<<< HEAD
-            placeholder="Enter username"
-            placeholderTextColor="#7D89A3"
-=======
             placeholder={role === 'Student' ? 'Roll, e.g. 2207021' : 'Enter username'}
->>>>>>> 0762fc6 (added backend portions)
+            placeholderTextColor="#7D89A3"
             autoCapitalize="none"
             keyboardType={role === 'Student' ? 'number-pad' : 'default'}
             value={username}
@@ -155,23 +165,13 @@ export default function LoginScreen({ navigation }) {
             onChangeText={setPassword}
           />
 
-          <TouchableOpacity style={styles.button} onPress={handleLogin}>
-            <Text style={styles.buttonText}>Log In</Text>
+          {!!error && <Text style={styles.error}>{error}</Text>}
+          <TouchableOpacity style={[styles.button, waiting && { opacity: 0.7 }]} onPress={handleLogin} disabled={waiting}>
+            {waiting ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Log In</Text>}
           </TouchableOpacity>
 
-          <Text style={styles.hint}>
-<<<<<<< HEAD
-            {'Demo logins\nHead: admin / admin123\nCoordinator: coordinator / coord123'}
-=======
-            {role === 'Teacher'
-              ? 'Demo teacher login → kamrul / teacher123 (also shirin, jashim, anwar)'
-              : role === 'Student'
-              ? 'Demo student login → 2207021 / student123 (any 2K21–2K24 roll works)'
-              : role === 'Coordinator'
-              ? 'Demo coordinator login → coordinator / coord123'
-              : 'Demo admin (head) login → admin / admin123'}
->>>>>>> 0762fc6 (added backend portions)
-          </Text>
+          <Text style={styles.hint}>{HINTS[role]}</Text>
+          <Text style={styles.mode}>{online ? `Connected to ${apiUrl}` : 'Offline demo (no server set)'}</Text>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -179,11 +179,7 @@ export default function LoginScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-<<<<<<< HEAD
   safe: { flex: 1, backgroundColor: colors.ink },
-=======
-  safe: { flex: 1, backgroundColor: C.navy },
->>>>>>> 0762fc6 (added backend portions)
   flex: { flex: 1 },
   container: { flex: 1, justifyContent: 'center', paddingHorizontal: 28 },
   kicker: { color: colors.onInkMuted, fontSize: 14, fontWeight: '700' },
@@ -191,21 +187,10 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 14, color: colors.onInkMuted, marginTop: 8, marginBottom: 28, lineHeight: 20 },
   label: { color: '#D5DBE8', marginBottom: 6, marginTop: 16, fontSize: 13, fontWeight: '600' },
   roleRow: { flexDirection: 'row', backgroundColor: '#22314F', borderRadius: 10, padding: 3 },
-  roleChip: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-<<<<<<< HEAD
+  roleChip: { flex: 1, paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
   roleChipActive: { backgroundColor: '#fff' },
   roleChipText: { color: colors.onInkMuted, fontWeight: '700', fontSize: 12.5 },
   roleChipTextActive: { color: colors.ink },
-=======
-  roleChipActive: { backgroundColor: C.blue, borderColor: C.blue },
-  roleChipText: { color: '#94A3B8', fontWeight: '600', fontSize: 12 },
-  roleChipTextActive: { color: '#fff' },
->>>>>>> 0762fc6 (added backend portions)
   input: {
     backgroundColor: '#1C2A47',
     color: '#fff',
@@ -216,19 +201,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#2E3F63',
   },
-  button: {
-<<<<<<< HEAD
-    backgroundColor: colors.primary,
-    borderRadius: 10,
-    paddingVertical: 15,
-=======
-    backgroundColor: C.blue,
-    borderRadius: 8,
-    paddingVertical: 14,
->>>>>>> 0762fc6 (added backend portions)
-    alignItems: 'center',
-    marginTop: 28,
-  },
+  button: { backgroundColor: colors.primary, borderRadius: 10, paddingVertical: 15, alignItems: 'center', marginTop: 28 },
   buttonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  error: { color: '#FCA5A5', fontSize: 13, textAlign: 'center', marginTop: 14 },
   hint: { color: '#7D89A3', fontSize: 12.5, textAlign: 'center', marginTop: 16 },
+  mode: { color: '#5B6886', fontSize: 11, textAlign: 'center', marginTop: 6 },
 });

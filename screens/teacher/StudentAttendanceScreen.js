@@ -40,7 +40,7 @@ export default function StudentAttendanceScreen({ route, navigation }) {
           {offering.type === 'lab' ? `Lab group ${student.labGroup}` : `Section ${student.section}`} — only that{' '}
           {offering.type === 'lab' ? "group's" : "section's"} classes count toward this student
         </Text>
-        {student.retake && <Pill label="Retake student" color="#7C3AED" soft="#EDE9FE" style={{ marginTop: 6 }} />}
+        {student.retake && <Pill label="Retake student" color={C.violet} soft={C.violetSoft} style={{ marginTop: 6 }} />}
         <View style={s.pctRow}>
           <Text style={[s.pct, { color: col.color }]}>{st.total ? `${st.pct}%` : '—'}</Text>
           <View style={{ flex: 1, marginLeft: 14 }}>

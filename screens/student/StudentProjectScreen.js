@@ -3,14 +3,14 @@
 import React from 'react';
 import { ScrollView, View, Text, StyleSheet, Linking, TouchableOpacity } from 'react-native';
 import { useStudent } from '../../context/StudentContext';
-import { Bar, Button, Card, Notice, Pill, SectionTitle, C } from '../../components/teacher/ui';
+import { Bar, Button, Card, Notice, Pill, ProjectBadge, SectionTitle, C } from '../../components/teacher/ui';
 import { Avatar, Empty, RatingPill, scoreColor } from '../../components/student/ui';
 import { CO_PASS_PCT } from '../../data/studentData';
 import { fmtMark } from '../../utils/results';
-import { formatShort } from '../../utils/dates';
+import ProjectFiles from '../../components/ProjectFiles';
 
 export default function StudentProjectScreen({ navigation }) {
-  const { project: p } = useStudent();
+  const { project: p, student } = useStudent();
 
   if (!p) {
     return (
@@ -36,7 +36,7 @@ export default function StudentProjectScreen({ navigation }) {
           <Text style={s.code}>
             {p.course.code} · {p.label}
           </Text>
-          <Pill label="Project" color="#0E7490" soft="#CFFAFE" />
+          <ProjectBadge />
         </View>
         <Text style={s.caption}>Project topic</Text>
         <Text style={s.title}>{p.topic.title}</Text>
@@ -85,32 +85,13 @@ export default function StudentProjectScreen({ navigation }) {
       </Card>
 
       <SectionTitle>Submissions</SectionTitle>
-      <Card style={{ paddingVertical: 4 }}>
-        {p.documents.map((d) => (
-          <View key={d.key} style={s.docRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={s.docLabel}>{d.label}</Text>
-              <Text style={s.small}>
-                {d.file ? `${d.file}${d.submittedOn ? ` · submitted ${formatShort(d.submittedOn)}` : ''}` : 'Not submitted yet'}
-              </Text>
-            </View>
-            {d.url ? <Button small kind="secondary" title="Open" onPress={() => openUrl(d.url)} /> : d.file ? (
-              <Pill label="Submitted" color={C.green} soft={C.greenSoft} />
-            ) : (
-              <Pill label="Due" color={C.amber} soft={C.amberSoft} />
-            )}
-          </View>
-        ))}
-        <View style={[s.docRow, { borderBottomWidth: 0 }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={s.docLabel}>GitHub repository</Text>
-            <Text style={s.small} numberOfLines={1}>
-              {p.github ? p.github.replace('https://', '') : 'No repository linked yet'}
-            </Text>
-          </View>
-          {p.github && <Button small title="Open" onPress={() => openUrl(p.github)} />}
-        </View>
-      </Card>
+      <ProjectFiles
+        course={p.course}
+        teamKey={p.teamKey}
+        files={{ proposal: p.documents[0].doc, report: p.documents[1].doc, history: p.history, github: p.github }}
+        canEdit
+        roll={student.roll}
+      />
 
       <SectionTitle>Team & supervisor</SectionTitle>
       <Card style={{ paddingVertical: 4 }}>
@@ -131,7 +112,7 @@ export default function StudentProjectScreen({ navigation }) {
             style={[s.member, { borderBottomWidth: 0 }]}
             onPress={() => navigation.navigate('StudentTeacher', { teacherId: p.supervisor.id })}
           >
-            <Avatar name={p.supervisor.name} size={34} color="#0E7490" />
+            <Avatar name={p.supervisor.name} size={34} color={C.blue} />
             <View style={{ marginLeft: 10, flex: 1 }}>
               <Text style={s.memberName}>{p.supervisor.name}</Text>
               <Text style={s.small}>Supervisor · {p.supervisor.designation}</Text>

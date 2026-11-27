@@ -54,7 +54,9 @@ export default function CourseAttendanceScreen({ route, navigation }) {
   const days = useMemo(() => buildMergedDays(offering, sessions, drafts), [offering, sessions, drafts]);
 
   const lowRolls = sum.roster.filter((st) => sum.stats[st.roll].total && sum.stats[st.roll].pct < ATTENDANCE_RULES.warnPct);
-  const lastWarning = [...warnings].reverse().find((w) => w.offeringId === offeringId);
+  const lastWarning = [...warnings].reverse().find((w) => w.offeringId === offeringId && !w.auto);
+  const autoAlerts = warnings.filter((w) => w.offeringId === offeringId && w.auto);
+  const autoCount = new Set(autoAlerts.flatMap((w) => w.rolls)).size;
 
   const students = useMemo(() => {
     let list = sum.roster.map((st) => ({ ...st, ...sum.stats[st.roll] }));
@@ -153,6 +155,12 @@ export default function CourseAttendanceScreen({ route, navigation }) {
             <Chip label="Roll" active={sort === 'roll'} onPress={() => setSort('roll')} color={C.ink} />
             <Chip label="Lowest % first" active={sort === 'pct'} onPress={() => setSort('pct')} color={C.ink} />
           </View>
+          {autoCount > 0 && (
+            <Notice kind="info">
+              Automatic alerts: {autoCount} student{autoCount === 1 ? ' was' : 's were'} told as soon as their attendance fell below{' '}
+              {ATTENDANCE_RULES.warnPct}% or {ATTENDANCE_RULES.eligiblePct}% (once per level, after 3 classes).
+            </Notice>
+          )}
           {lastWarning && (
             <Notice kind="ok">
               Warning sent to {lastWarning.rolls.length} student{lastWarning.rolls.length === 1 ? '' : 's'}{' '}
@@ -171,7 +179,7 @@ export default function CourseAttendanceScreen({ route, navigation }) {
                   : `Warn ${lowRolls.length} below ${ATTENDANCE_RULES.warnPct}%`
               }
               disabled={!lowRolls.length}
-              onPress={() => sendWarnings(offeringId, lowRolls.map((r) => r.roll), teacher.id)}
+              onPress={() => sendWarnings(offeringId, lowRolls.map((r) => r.roll), teacher.id).catch(() => {})}
               style={{ flex: 1, marginRight: 8 }}
             />
             <Button small kind="secondary" title="Share merged sheet" onPress={share} style={{ flex: 1 }} />
@@ -256,7 +264,7 @@ export default function CourseAttendanceScreen({ route, navigation }) {
                     <TouchableOpacity
                       onPress={() => {
                         if (confirmDelete === ses.id) {
-                          deleteSession(ses.id);
+                          deleteSession(ses.id).catch(() => {});
                           setConfirmDelete(null);
                         } else setConfirmDelete(ses.id);
                       }}
@@ -290,7 +298,7 @@ export default function CourseAttendanceScreen({ route, navigation }) {
           <Text style={s.roll}>{st.roll}</Text>
           <View style={{ flexDirection: 'row', marginTop: 2 }}>
             <Text style={s.secTag}>{isLab ? st.labGroup : `Sec ${st.section}`}</Text>
-            {st.retake && <Text style={[s.secTag, { color: '#7C3AED' }]}> · Retake</Text>}
+            {st.retake && <Text style={[s.secTag, { color: C.violet }]}> · Retake</Text>}
           </View>
         </View>
         <View style={{ flex: 1, marginRight: 10 }}>

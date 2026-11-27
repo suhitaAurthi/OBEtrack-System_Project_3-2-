@@ -27,7 +27,7 @@ export default function StudentCoursesScreen({ navigation }) {
               <Text style={s.code}>{o.code}</Text>
               <View style={{ flexDirection: 'row' }}>
                 {isRetakeIn(o, student.roll) && (
-                  <Pill label="Retake" color="#7C3AED" soft="#EDE9FE" style={{ marginRight: 6 }} />
+                  <Pill label="Retake" color={C.violet} soft={C.violetSoft} style={{ marginRight: 6 }} />
                 )}
                 <TypeBadge type={o.type} />
               </View>

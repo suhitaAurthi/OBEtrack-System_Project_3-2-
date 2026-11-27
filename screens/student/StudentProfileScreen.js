@@ -40,7 +40,7 @@ export default function StudentProfileScreen() {
             <Text style={s.course}>
               {o.code} {o.title}
             </Text>
-            {isRetakeIn(o, student.roll) && <Pill label="Retake" color="#7C3AED" soft="#EDE9FE" />}
+            {isRetakeIn(o, student.roll) && <Pill label="Retake" color={C.violet} soft={C.violetSoft} />}
           </View>
         ))}
         {project && (

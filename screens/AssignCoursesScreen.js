@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, SectionList, StyleSheet } from 'react-native';
 import { useAdmin } from '../context/AdminContext';
 import { CourseTeachersSheet } from '../components/AssignSheets';
-import { Screen, PageHeader, Segmented, Chip, ChipRow, SearchBox, TypeBadge, EmptyState } from '../components/ui';
+import { Screen, PageHeader, Segmented, Chip, ChipRow, SearchBox, TypeBadge, EmptyState } from '../components/headUi';
 import { ReviewSheet, ChangeBadge, HeadNotes } from '../components/Review';
 import { describeChange } from '../data/changes';
 import Icon from '../components/Icon';

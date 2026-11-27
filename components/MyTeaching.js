@@ -2,10 +2,11 @@
 // The signed-in head or coordinator is also a teacher. This card shows
 // their own classes and opens the teacher portal.
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, Alert, StyleSheet } from 'react-native';
 import { useAdmin } from '../context/AdminContext';
 import { DAYS, DAY_NAMES, periodByKey, teacherWeek } from '../data/routineUtils';
-import { Section, Button } from './ui';
+import { facultyById, headOfDepartment } from '../data/attendanceData';
+import { Section, Button } from './headUi';
 import { colors, space } from '../theme';
 
 function classDay() {
@@ -14,7 +15,7 @@ function classDay() {
 }
 
 export default function MyTeaching({ navigation }) {
-  const { me, loads, liveRoutines, coursesById, years } = useAdmin();
+  const { me, headTeacher, loads, liveRoutines, coursesById, years } = useAdmin();
   if (!me) return null;
   const load = loads[me.id] || { hours: 0, items: [] };
   const day = classDay();
@@ -46,7 +47,13 @@ export default function MyTeaching({ navigation }) {
           icon="book"
           variant="soft"
           label="Open teacher portal"
-          onPress={() => navigation.navigate('TeacherPortal', { teacherId: me.id, name: me.name })}
+          onPress={() => {
+            // The teacher portal keeps its own teacher list. Same id there, or
+            // the head of department, opens it; "Back to admin" returns here.
+            const facultyId = facultyById(me.id) ? me.id : me.id === headTeacher?.id ? headOfDepartment()?.id : null;
+            if (facultyId) navigation.navigate('TeacherPortal', { teacherId: facultyId, fromAdmin: true });
+            else Alert.alert('Teacher portal', `${me.name} doesn't have a teacher portal account yet.`);
+          }}
           style={{ marginTop: space.md }}
         />
       </View>

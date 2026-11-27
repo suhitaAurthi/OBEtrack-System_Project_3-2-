@@ -15,7 +15,7 @@ import {
 } from '../../data/routineUtils';
 import {
   Screen, PageHeader, Segmented, Chip, ChipRow, Section, Row, Button, Sheet, OptionRow, IconButton, TypeBadge, Badge,
-} from '../../components/ui';
+} from '../../components/headUi';
 import { ReviewSheet, ChangeBadge, HeadNotes, ChangeCard } from '../../components/Review';
 import { changeTouchesCell, sameTarget } from '../../data/changes';
 import { colors, typeColors, space, radius } from '../../theme';

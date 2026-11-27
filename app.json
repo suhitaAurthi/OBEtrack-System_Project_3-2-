@@ -1,5 +1,26 @@
 {
-  "plugins": [
-    "expo-status-bar"
-  ]
+  "expo": {
+    "name": "OBEtrack",
+    "slug": "obetrack",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "attendance"
+        }
+      ],
+      "expo-status-bar"
+    ],
+    "android": {
+      "package": "bd.ac.kuet.cse.obetrack"
+    },
+    "ios": {
+      "bundleIdentifier": "bd.ac.kuet.cse.obetrack"
+    },
+    "extra": {
+      "eas": {}
+    }
+  }
 }

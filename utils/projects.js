@@ -1,5 +1,6 @@
-// projects.js — project / thesis courses: teams, topics, supervisors and the
-// rubric marks each member gets (individually) from the supervisor.
+// projects.js — project / thesis courses: teams, topics, supervisors, the
+// rubric marks each member gets (individually) from the supervisor, and the
+// team's documents (proposal, final report) and GitHub link.
 //
 // Teams are formed by serial (teamSize students each). Marks live in the
 // department store as marks[courseId][roll][criterionKey]; a criterion a
@@ -7,7 +8,6 @@
 
 import { BATCHES, facultyById, studentName } from '../data/attendanceData';
 import { PERFORMANCE_BANDS, PROJECT_COURSES } from '../data/studentData';
-import { addDays, todayISO } from './dates';
 import { unit } from './obeBook';
 
 const round1 = (n) => Math.round(n * 10) / 10;
@@ -43,6 +43,22 @@ export function teamsOf(course) {
   return teams;
 }
 
+export const teamKeyOf = (course, team) => `${course.id}|${team.teamNo}`;
+
+// The documents and GitHub link of a team (info: department projectInfo).
+// Latest upload of each kind first.
+export function teamFiles(course, team, info) {
+  const mine = (info || {})[teamKeyOf(course, team)] || {};
+  const docs = mine.documents || [];
+  const latest = (kind) => docs.find((d) => d.kind === kind) || null;
+  return {
+    github: mine.github !== undefined && mine.github !== null ? mine.github : team.topic.github || null,
+    proposal: latest('proposal'),
+    report: latest('report'),
+    history: docs,
+  };
+}
+
 export function teamsSupervisedBy(teacherId) {
   return PROJECT_COURSES.map((course) => ({ course, teams: teamsOf(course).filter((t) => t.supervisorId === teacherId) })).filter((x) => x.teams.length);
 }
@@ -68,15 +84,14 @@ export function memberTotal(criteria) {
 
 // The signed-in student's project: topic, team, supervisor, documents and
 // their OWN rubric marks (team-mates' marks are never included).
-export function myProject(student, marks) {
+export function myProject(student, marks, info) {
   const course = projectCourseFor(student);
   if (!course) return null;
   const team = teamsOf(course).find((t) => t.members.some((m) => m.roll === student.roll));
   if (!team) return null;
   const criteria = memberCriteria(course, student.roll, marks);
   const total = memberTotal(criteria);
-  const today = todayISO();
-  const reportGraded = criteria.some((c) => c.key === 'report' && c.graded);
+  const files = teamFiles(course, team, info);
   return {
     course,
     teamNo: team.teamNo,
@@ -87,11 +102,13 @@ export function myProject(student, marks) {
     criteria,
     ...total,
     total: course.rubric.reduce((s, c) => s + c.max, 0),
+    teamKey: teamKeyOf(course, team),
     documents: [
-      { key: 'proposal', label: 'Proposal report', file: `${team.label}_Proposal.pdf`, submittedOn: addDays(today, -course.proposalDaysAgo), url: null },
-      { key: 'report', label: 'Final project report', file: reportGraded ? `${team.label}_Final_Report.pdf` : null, submittedOn: null, url: null },
+      { key: 'proposal', label: 'Proposal report', doc: files.proposal },
+      { key: 'report', label: 'Final project report', doc: files.report },
     ],
-    github: team.topic.github || null,
+    history: files.history,
+    github: files.github,
   };
 }
 

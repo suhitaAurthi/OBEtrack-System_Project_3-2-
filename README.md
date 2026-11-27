@@ -4,92 +4,14 @@ This is our system project for tracking parameters of outcome-based education (O
 
 # OBEtrack app (React Native / Expo)
 
-<<<<<<< HEAD
-Head (admin) and coordinator portals. All data in `data/mockData.js` is
-hardcoded and every change lives in memory (`context/AdminContext.js`), so it
-resets when the app reloads. Swap the initial state and each action for
-Laravel API calls once the backend is ready.
+Four portals in one app: **Head** (admin, the head of the department),
+**Coordinator** (course & routine coordinator), **Teacher** and **Student**.
 
-## Who does what
-
-The **course and routine coordinator** (a teacher holding that duty) sets up
-course assignments, duties and class routines. The **head of department**
-approves them. Nothing the coordinator changes reaches teachers or students
-until the head approves it.
-
-1. The coordinator edits a working copy. Each difference from the approved
-   version is one change (a course's teachers, one duty, or one class slot).
-2. The coordinator sends the changes to the head from their Home tab.
-3. The head approves each change (or all at once), or sends it back with a
-   note. Sending back undoes the change in the coordinator's copy and puts the
-   note in their inbox.
-4. The head can also leave a suggestion on any course, duty, routine cell or
-   teacher, or a general one. It shows up in the coordinator's inbox and on
-   the item itself until the coordinator marks it done.
-
-The head chooses who the coordinator is (Teachers → Duties → Course and
-routine coordinator). That applies right away, and the coordinator can see
-it but not change it.
-
-The head does not edit assignments, other duties or routines directly. The head
-does add and remove teachers, mark them on leave, edit their details,
-approve CO-PO mappings, post notices and set OBE targets.
-
-Both the head and the coordinator also teach, so their Home tab shows their
-own classes and an **Open teacher portal** button. That button opens a
-placeholder screen (`screens/TeacherPortalScreen.js`, route `TeacherPortal`)
-until the teacher portal is merged in; replace that screen in `App.js`.
-
-## Head (admin) portal
-
-- **Home**: changes waiting for approval, "Suggest to coordinator" and your
-  notes, what needs attention (sections without a teacher, routine clashes,
-  teachers on leave who still have courses, overloaded teachers, vacant
-  duties, CO-PO mappings waiting for approval), a summary of each year, my
-  teaching, quick actions and the latest changes (with who made them).
-- **Approvals** (from Home): every change the coordinator sent, grouped by
-  area, with Approve, Send back and Approve all; plus your notes and whether
-  the coordinator has done them.
-- **Courses**: approved teachers per course and section. Courses with a
-  proposed change are marked; tap one to approve, send back or suggest.
-- **Teachers**: list with weekly load and a call button on each row; add
-  teachers. Each profile has Call, SMS and Edit (name, email, mobile number,
-  designation), on-leave status, load, courses, duties, weekly classes,
-  changes waiting for approval that involve the teacher, and Suggest a change.
-  The **Duties** view shows approved duties; tap one to review or suggest.
-- **Routine**: the approved routine of all four years ("One year, full week"
-  or "All years, one day"). Cells with a proposed change have an amber dot;
-  tap any cell to see the approved class, approve or send back the proposal,
-  or suggest a change. Share a routine as text.
-- **OBE**: course readiness checklist (the head approves CO-PO mappings,
-  reminds teachers) and attainment charts.
-- **Notices**, **OBE and workload targets**, **Activity log**.
-
-## Coordinator portal
-
-- **Home**: inbox of suggestions and send-backs from the head (open the item
-  or mark done), changes not sent yet (discard or send), changes waiting for
-  approval, problems to fix in the working copy, and my teaching.
-- **Courses**: assign teachers per course and section, running or next term.
-- **Routine**: add, move or clear classes, redraft a year automatically,
-  with clash checks across all years.
-- **Duties**: give, change, add or delete duties.
-
-Phone numbers in `data/mockData.js` are placeholders; replace them with
-real ones before tapping Call.
-
-## Demo logins
-- **Head**: role Head, `admin` / `admin123`
-- **Coordinator**: role Coordinator, `coordinator` / `coord123`
-- **Teacher**: role Teacher, `teacher` / `teacher123` (opens the teacher
-  portal placeholder)
-
-Data is shared while the app is open, so you can sign in as the coordinator,
-send changes, log out and sign in as the head to approve them.
-=======
-Four portals in one app: **Admin** (head of the department), **Coordinator**
-(course & routine coordinator), **Teacher** and **Student**. All four use one
-look — the admin portal's — from `theme.js` + `components/ui.js`.
+- Head and coordinator: `context/AdminContext.js` (shared store with the
+  approval flow) and `components/headUi.js`.
+- Teacher and student: `context/DepartmentContext.js` +
+  `context/AttendanceContext.js` and `components/ui.js`.
+- Both halves read their colours from `theme.js`.
 
 The teacher portal is built around the department's **CO-PO_Attainment.xlsx**
 workbook: every course of every term has a "course book" with the same sheets
@@ -99,19 +21,26 @@ teacher's data filled in. CO statements, Bloom's levels and the CO→PO map of
 every course come from the OBE curriculum (`data/curriculum.js`, generated
 from *OBE_Curriculum_UG.pdf*); PO→PEO follows the curriculum's Section 13.
 
-Data is kept on the device (AsyncStorage) until the Laravel API exists.
+The app runs in two modes:
+
+- **Online** — `EXPO_PUBLIC_API_URL` points at the Laravel + MySQL server in
+  `backend/`. Real logins, every phone sees the same data, project documents
+  are uploaded to the server, and students get automatic low-attendance
+  alerts (with a push notification). See *Connecting to the backend* below.
+- **Offline demo** — no `EXPO_PUBLIC_API_URL`. Everything is kept on the
+  device (AsyncStorage) with the same demo department, so the app can be
+  shown without a server.
 
 ## Demo logins
 | Role | Username | Password |
 |---|---|---|
-| Admin (head) | `admin` | `admin123` |
-| Coordinator | `coordinator` | `coord123` (static login; acts for the teacher the head picked) |
+| Head (admin) | `admin` | `admin123` |
+| Coordinator | `coordinator` | `coord123` (static login; acts for the teacher the head picks under Teachers → Duties) |
 | Teacher | `kamrul`, `shirin`, `jashim`, `anwar` (head) | `teacher123` |
 | Student | 7-digit roll, e.g. `2207021` | `student123` |
 
 Student rolls to try: `2207021` (3rd year, project team 7), `2207029` (low
 attendance), `2107088` (4th year re-taking CSE 3209), `2407118` (no courses).
->>>>>>> 0762fc6 (added backend portions)
 
 ## Prerequisites
 
@@ -134,6 +63,36 @@ npm install
 # 3. Install Expo CLI if you don't have it (one-time, global)
 npm install -g expo-cli
 ```
+
+## Connecting to the backend
+
+1. Set up and start the server — see `backend/README.md` (Composer, MySQL,
+   `php artisan migrate --seed`, `php artisan serve --host 0.0.0.0 --port 8000`).
+2. Find your PC's Wi-Fi address with `ipconfig` (e.g. `192.168.0.105`).
+3. In this folder create a file called `.env` (it's git-ignored; see `.env.example`):
+
+   ```
+   EXPO_PUBLIC_API_URL=http://192.168.0.105:8000
+   ```
+
+4. Restart Expo with the cache cleared: `npx expo start -c`.
+
+The login screen then shows "Connected to 192.168.0.105:8000". Delete the
+line (and restart with `-c`) to go back to the offline demo.
+
+If the server can't be reached while you work, changes are kept and sent
+again; a red bar at the bottom says so and offers **Reload**. Pull down on
+the student dashboard or the teacher's Today screen to fetch the latest data.
+
+### Push notifications
+
+Automatic attendance alerts always appear on the student's dashboard. To
+also get them as phone notifications:
+
+- Run `npx eas init` once (free Expo account) so the app gets a project ID.
+- Use a development build or APK (Option C below). Expo Go on Android can't
+  receive remote push notifications since SDK 53.
+- Allow notifications when the app asks after the student logs in.
 
 ## Run on Android
 
@@ -172,81 +131,32 @@ useful for sharing the app with teammates without them needing Expo Go.
 ## Project structure
 
 ```
-<<<<<<< HEAD
-obe-admin-app/
-├── App.js                       # navigation root (Login -> head, coordinator or teacher portal)
-├── theme.js                     # colours, type sizes, spacing
-├── components/
-│   ├── Icon.js                  # small SVG icon set (uses react-native-svg)
-│   ├── ui.js                    # shared buttons, rows, chips, sheets, inputs
-│   ├── AssignSheets.js          # course-teacher, teacher-course, duty pickers
-│   ├── Review.js                # review sheet, change cards, head notes, call/SMS
-│   ├── DutiesView.js            # duties list (edit or review) + add duty sheet
-│   └── MyTeaching.js            # own classes + Open teacher portal
-├── context/
-│   ├── AdminContext.js          # shared store + per-portal view (head / coordinator)
-│   └── TeachersContext.js       # old import path, re-exports AdminContext
-├── data/
-│   ├── mockData.js              # years, teachers, courses, duties, notices, OBE checklist
-│   ├── routineUtils.js          # periods, draft generator, clash checks, teacher load
-│   └── changes.js               # working copy vs approved: diff, apply, describe
-└── screens/
-    ├── LoginScreen.js           # role selector + hardcoded credential check
-    ├── TeacherPortalScreen.js   # placeholder until the teacher portal is merged
-    ├── AdminDashboardScreen.js  # head: tabs Home, Courses, Teachers, Routine, OBE
-    ├── coordinator/
-    │   ├── CoordinatorDashboardScreen.js  # tabs Home, Courses, Routine, Duties
-    │   └── CoordinatorHomeScreen.js
-    ├── AssignCoursesScreen.js   # Courses tab
-    ├── ManageTeachersScreen.js  # Teachers tab (teachers + duties)
-    ├── PerformanceScreen.js     # OBE tab (readiness + attainment)
-    └── admin/
-        ├── HomeScreen.js
-        ├── ApprovalsScreen.js
-        ├── DutiesScreen.js
-        ├── RoutineScreen.js
-        ├── TeacherDetailScreen.js
-        ├── NoticesScreen.js
-        ├── ActivityScreen.js
-        └── SettingsScreen.js
-```
-
-## Tables the backend will need
-
-`teachers` (with phone), `courses` (year, term, type, credit, lab room),
-`course_teacher` (course_id, teacher_id, section), `duties`
-(type, scope, teacher_id), `routine_slots` (year, section, day, period,
-course_id, room), `obe_checklist` (course_id, item, done),
-`notices`, `settings`, `activity_log` (with actor).
-
-For the approval flow, either keep a `status` (approved / draft) column on
-`course_teacher`, `duties` and `routine_slots`, or keep a separate
-`change_requests` table (type, target, before, after, status, sent_at,
-reviewed_at). Head notes go in `suggestions` (target, text, kind
-suggestion / returned, status open / done).
-
-## Next steps (not done yet)
-- Replace hardcoded login with a real auth API (Laravel Sanctum)
-- Replace `getAttainmentData()` with a real endpoint once marks/attendance
-  are stored in MySQL
-- Persist teachers, assignments, duties, routines, notices and settings to
-  the backend instead of local React state
-- Let teachers tick off their OBE checklist items from the teacher portal
-- Build out Student and Teacher portals
-=======
 App.js                         navigation root: Login → Admin | Coordinator | Teacher | Student
-theme.js                       colours, radius, spacing (the admin look)
+theme.js                       colours, radius, spacing (both halves' tokens)
 components/
-  ui.js                        shared kit: Screen, Card, Button, Select, MarkInput, Chip, Notice …
+  ui.js                        teacher/student kit: Screen, Card, Button, Select, MarkInput, Chip, Notice …
+  headUi.js                    head/coordinator kit: Section, Row, Sheet, Chip, Segmented, Badge …
+  Icon.js                      SVG icons for the head/coordinator portals
+  AssignSheets.js, DutiesView.js  course-teacher and duty pickers (coordinator), duty review (head)
+  Review.js                    review sheet, change cards, head notes, call/SMS
+  MyTeaching.js                head/coordinator's own classes + Open teacher portal
   Charts.js                    CO / PO / PEO bar chart (tap a bar for details)
   teacher/MiniCalendar.js      month calendar
   student/ui.js                avatar, Best/Average/Worst tiles
+  SyncStatus.js                red bar when the server can't be reached (Reload)
+  ProjectFiles.js              proposal / final report upload + GitHub link
 context/
-  DepartmentContext.js         teachers, coordinator, offerings + approval, course books,
-                               feedback, project marks (saved on the device)
-  AttendanceContext.js         class days, sheets, drafts, warnings (saved on the device)
+  AdminContext.js              head + coordinator store: approved data, coordinator's working
+                               copy, approvals, suggestions, notices, settings, activity log
+  DepartmentContext.js         login/session, teachers, coordinator, offerings + approval,
+                               course books (sent to the server as small diffs), feedback,
+                               project marks + documents; on the device when offline
+  AttendanceContext.js         class days, sheets, drafts, warnings, automatic alerts
   StudentContext.js            signed-in student + results from published marks
 data/
+  mockData.js                  head/coordinator demo data: teachers, courses, duties, notices
+  routineUtils.js              periods, routine draft generator, clash checks, teacher load
+  changes.js                   coordinator's working copy vs approved: diff, apply, describe
   curriculum.js                GENERATED from the curriculum PDF: COs, CO→PO, taxonomy, PO→PEO
   workbookTemplate.js          GENERATED: the department workbook (base64) used for export
   attendanceData.js            batches, faculty, course offerings, routines, attendance rules
@@ -263,12 +173,23 @@ utils/
   projects.js, feedback.js     project teams + rubric marks; anonymous feedback
   attendance.js, results.js    attendance maths; a student's results
   files.js, storage.js         download/share/pick files; on-device storage
+  api.js                       calls to the Laravel API (token, timeouts, uploads)
+  bookSync.js                  what changed in a course book since the last save
+  alerts.js                    automatic 65% / 60% attendance alerts (offline mode)
+  push.js                      Expo push token registration + notification display
 screens/
-  LoginScreen.js
-  AdminDashboardScreen.js      head: Teachers · Courses (approvals) · Performance · Feedback
-  ManageTeachersScreen.js      add/remove teachers, pick coordinator, call
-  admin/ApprovalsScreen.js     approve / send back course offerings
-  coordinator/                 Allocation · OfferingEditor (teachers, retakes, routine)
+  LoginScreen.js               Student · Teacher · Coordinator · Head
+  AdminDashboardScreen.js      head: Home · Courses · Teachers · Routine · OBE
+  AssignCoursesScreen.js       Courses tab (head reviews, coordinator edits)
+  ManageTeachersScreen.js      Teachers tab: add/remove, call, duties, pick coordinator
+  PerformanceScreen.js         OBE tab: course readiness + attainment
+  admin/                       Home, Approvals, Routine, Teacher profile, Duties, Notices,
+                               Settings (OBE targets), Activity log
+  coordinator/
+    CoordinatorDashboardScreen.js  coordinator: Home · Courses · Routine · Duties
+    CoordinatorHomeScreen.js       inbox from the head, send changes for approval
+    AllocationScreen.js, OfferingEditorScreen.js, CoordinatorPortal.js
+                                   earlier offering-based coordinator (not routed now)
   shared/                      PerformanceScreen (reports), RoutineScreen, FeedbackScreen
   teacher/
     TeacherPortal.js           Today · My Courses · Profile
@@ -281,23 +202,88 @@ screens/
     ProjectMarkingScreen.js    supervisor rubric marks (Bad / Okay / Good)
     … attendance screens (unchanged flow)
   student/                     Home · Courses · Project · Teachers · Profile · Feedback
+backend/                       Laravel 12 + MySQL API (own README)
 ```
 
 ## Roles
 
-**Head (Admin)** adds/removes teachers (a removed teacher's courses go back to
-the coordinator), picks the coordinator, calls a teacher, approves or sends
-back course offerings, sees CO/PO/PEO reports and student feedback, and opens
-their own classes with **My classes** (the head teaches too).
-
-**Coordinator** offers each batch the courses of its curriculum level-term
-(missing ones are listed), assigns teachers and retake students, and builds
-the weekly routine (no rooms). Clashes are blocked (same batch/section at the
-same time); teacher overlaps are warned. Everything goes to the head; only
-approved offerings reach teachers and students.
+**Head** and **Coordinator**: see *Head and coordinator: who does what*
+below. In short, the coordinator sets course teachers, duties and routines;
+the head approves or sends them back, suggests changes, manages the teacher
+list, picks the coordinator and calls teachers.
 
 **Teacher** — see below. **Student** sees only published marks and can rate
 each teacher of a course once (anonymous).
+
+## Head and coordinator: who does what
+
+The **course and routine coordinator** (a teacher holding that duty) sets up
+course assignments, duties and class routines. The **head of department**
+approves them. Nothing the coordinator changes reaches teachers or students
+until the head approves it.
+
+1. The coordinator edits a working copy. Each difference from the approved
+   version is one change (a course's teachers, one duty, or one class slot).
+2. The coordinator sends the changes to the head from their Home tab.
+3. The head approves each change (or all at once), or sends it back with a
+   note. Sending back undoes the change in the coordinator's copy and puts the
+   note in their inbox.
+4. The head can also leave a suggestion on any course, duty, routine cell or
+   teacher, or a general one. It shows up in the coordinator's inbox and on
+   the item itself until the coordinator marks it done.
+
+The head chooses who the coordinator is (Teachers → Duties → Course and
+routine coordinator). That applies right away, and the coordinator can see
+it but not change it.
+
+The head does not edit assignments, other duties or routines directly. The head
+does add and remove teachers, mark them on leave, edit their details,
+approve CO-PO mappings, post notices and set OBE targets.
+
+Both the head and the coordinator also teach, so their Home tab shows their
+own classes and an **Open teacher portal** button. It opens the teacher
+portal for the head (Prof. Dr. Anwar Hossain), and **Back to admin**
+returns. The teacher portal keeps its own teacher list
+(`data/attendanceData.js`), so a coordinator who isn't in that list sees
+a short message instead.
+
+## Head (admin) portal
+
+- **Home**: changes waiting for approval, "Suggest to coordinator" and your
+  notes, what needs attention (sections without a teacher, routine clashes,
+  teachers on leave who still have courses, overloaded teachers, vacant
+  duties, CO-PO mappings waiting for approval), a summary of each year, my
+  teaching, quick actions and the latest changes (with who made them).
+- **Approvals** (from Home): every change the coordinator sent, grouped by
+  area, with Approve, Send back and Approve all; plus your notes and whether
+  the coordinator has done them.
+- **Courses**: approved teachers per course and section. Courses with a
+  proposed change are marked; tap one to approve, send back or suggest.
+- **Teachers**: list with weekly load and a call button on each row; add
+  teachers. Each profile has Call, SMS and Edit (name, email, mobile number,
+  designation), on-leave status, load, courses, duties, weekly classes,
+  changes waiting for approval that involve the teacher, and Suggest a change.
+  The **Duties** view shows approved duties; tap one to review or suggest.
+- **Routine**: the approved routine of all four years ("One year, full week"
+  or "All years, one day"). Cells with a proposed change have an amber dot;
+  tap any cell to see the approved class, approve or send back the proposal,
+  or suggest a change. Share a routine as text.
+- **OBE**: course readiness checklist (the head approves CO-PO mappings,
+  reminds teachers) and attainment charts.
+- **Notices**, **OBE and workload targets**, **Activity log**.
+
+## Coordinator portal
+
+- **Home**: inbox of suggestions and send-backs from the head (open the item
+  or mark done), changes not sent yet (discard or send), changes waiting for
+  approval, problems to fix in the working copy, and my teaching.
+- **Courses**: assign teachers per course and section, running or next term.
+- **Routine**: add, move or clear classes, redraft a year automatically,
+  with clash checks across all years.
+- **Duties**: give, change, add or delete duties.
+
+Phone numbers in `data/mockData.js` are placeholders; replace them with
+real ones before tapping Call.
 
 ## Teacher portal: the CO-PO workbook for any course of any term
 
@@ -433,91 +419,46 @@ Marks distribution follows the workbook: theory out of 300 (attendance &
 performance + assignments 30, CTs 60, term final 210), sessional out of 100
 (attendance 10, quiz 20, viva 20, CO-mapped activities 50).
 
-## Attendance backend (for the Laravel + MySQL side)
+## Automatic attendance alerts
 
-Tables the teacher portal expects:
+Each time a teacher submits a sheet, the course is recalculated. A student
+with at least 3 submitted classes who falls below **65%** gets a warning
+alert; below **60%** a "not eligible for the term final" alert. Each level is
+sent once — a student isn't alerted again until they recover and drop
+again, or fall further. The alert shows on the student's dashboard and the
+course page, as a phone notification (online), and in the teacher's warning
+history marked *automatic*. The teacher's manual **Warn** button still works.
 
-| Table | Key columns |
-|---|---|
-| `batches` | `id` (2K22), `year_label`, `roll_prefix` (2207), `size` |
-| `students` | `roll` PK, `name`, `batch_id` |
-| `course_offerings` | `id`, `course_code`, `title`, `type` (theory/lab), `batch_id`, `term` |
-| `offering_teachers` | `offering_id`, `teacher_id` |
-| `offering_extra_students` | `offering_id`, `roll` (retake students) |
-| `routine_slots` | `offering_id`, `group` (A/B/A1/A2/B1/B2), `weekday`, `period`, `length` |
-| `class_sessions` | `id`, `offering_id`, `group` (A/B/A1/A2/B1/B2), `date` (DATE), `period`, `length`, `weight`, `topic`, `created_by`, `taken_by`, `taken_at`, `edited_by`, `edited_at`; UNIQUE(`offering_id`, `group`, `date`, `period`) |
-| `attendance_records` | `session_id`, `roll`, `status` (P/A/L); PK(`session_id`, `roll`) |
-| `attendance_warnings` | `id`, `offering_id`, `sent_by`, `sent_at` + `attendance_warning_students(warning_id, roll)` |
+## Project documents
 
-Endpoints (each matches one action in `context/AttendanceContext.js`):
+On the **Project** tab a team member uploads the proposal and the final
+report (PDF or Word, up to 20 MB) and sets the GitHub link. Uploading again
+replaces the file; earlier versions stay listed. The supervisor sees them on
+**My Courses → Project supervision → team**. Files are stored on the server
+and opened through a link that works for 30 minutes and only for that team
+and its supervisor. In the offline demo, files stay on that phone only
+(the supervisor can't open them) and the screen says so.
 
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/api/teacher/offerings` | the signed-in teacher's offerings with roster |
-| GET | `/api/offerings/{id}/class-sessions` | class days (all sections) with their records |
-| GET | `/api/offerings/{id}/merged-days` | sections merged per date (theory) / week (lab) |
-| POST | `/api/offerings/{id}/class-sessions` | create a class day |
-| DELETE | `/api/class-sessions/{id}` | remove a class day that has no attendance yet |
-| PUT | `/api/class-sessions/{id}/attendance` | submit/replace the whole sheet `{ roll: "P" \| "A" \| "L" }` |
-| POST | `/api/offerings/{id}/attendance-warnings` | notify students below 65% |
+## Backend
 
-The server should enforce the same rules as the app: the teacher is
-assigned to the offering, rolls belong to the roster, no duplicate class
-days, and no edits after the 7-day window (admin can override). The sheet
-is sent as one PUT of about 3 KB for 123 students, so it's safe to retry
-on a bad connection.
+`backend/` is the Laravel 12 + MySQL server: Sanctum logins for all four
+roles, the role rules (students only ever receive their own marks and class
+averages), course workbooks stored as JSON and updated by small diffs so a
+theory and a lab teacher can work on one course at once, attendance,
+automatic alerts and push, project uploads, and a seeder with the same demo
+department as the offline app. Setup, the full API and the table list are
+in `backend/README.md`; `backend/tests/api/api_test.py` runs 72 end-to-end
+checks against a running server.
 
-## Student portal backend
-
-Tables (on top of the attendance tables above):
-
-| Table | Key columns |
-|---|---|
-| `assessments` | `id`, `offering_id`, `kind` (ct/spot/quiz/final/lab_task), `no`, `co`, `max_marks`, `held_on`, `class_session_id` (lab tasks), `published_at` |
-| `assessment_marks` | `assessment_id`, `roll`, `marks`, `entered_by`, `entered_at`; PK(`assessment_id`, `roll`) |
-| `assessment_schemes` | `offering_id`, `component`, `weight`, `best_of` |
-| `project_courses` | `id`, `course_code`, `title`, `batch_id`, `term` |
-| `project_teams` | `id`, `project_course_id`, `team_no`, `topic`, `problem_statement`, `supervisor_id`, `github_url`, `proposal_file`, `report_file` |
-| `project_team_members` | `team_id`, `roll` |
-| `project_rubric` | `project_course_id`, `criterion`, `max_marks`, `co`, `optional` |
-| `project_marks` | `team_id`, `roll`, `criterion`, `marks` (individual per member) |
-
-Endpoints — the student is always taken from the auth token, never from
-the URL or body:
-
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/api/student/me` | profile, batch, section, lab group |
-| GET | `/api/student/courses` | enrolled offerings with score so far + attendance % |
-| GET | `/api/student/courses/{offeringId}/results` | own marks per assessment + class avg/highest, components, CO attainment |
-| GET | `/api/student/courses/{offeringId}/attendance` | own class-by-class attendance |
-| GET | `/api/student/project` | own team, topic, documents, own rubric marks |
-| GET | `/api/student/teachers` | teachers of enrolled courses |
-| GET | `/api/student/notices` | attendance warnings + newly published marks |
-
-All are GET: students have no write access to marks. The server must
-return 403 for an offering the student isn't enrolled in, return only
-published assessments, and never include another student's roll or marks
-(class average/highest are aggregates only).
-
-## Department backend (for the Laravel + MySQL side)
-
-| Table | Key columns |
-|---|---|
-| `teachers` | `id`, `name`, `designation`, `email`, `phone`, `username`, `is_head` |
-| `department_settings` | `coordinator_id` |
-| `course_offerings` | + `course_id` (curriculum), `session`, `year`, `term`, `status` (proposed/approved/changes), `head_note` |
-| `course_books` | `course_id`, `batch_id`, `threshold`, `copo` (JSON 6×12), `cos` (JSON), `labels`, `info`, `published` (JSON) |
-| `book_sheets` | `book_id`, `sheet` (ct/assign/secA/secB/lab), `alloc` (JSON), `total`, `eq_wt`, `manual_wt`, lab maxima |
-| `book_marks` | `book_id`, `sheet`, `roll`, `marks` (JSON row), lab `attn/quiz/viva/other`, `attn` (Attn_Assign!B) |
-| `feedback` | `offering_id`, `teacher_id`, `ratings` (JSON), `comment` — no roll; `feedback_given(roll, offering_id, teacher_id)` |
-| `project_marks` | `project_course_id`, `roll`, `criterion`, `marks` |
-
-`utils/obe.js` is plain JavaScript with no React, so the same calculation can
-run on the server (Node) or be ported line by line to PHP.
+`utils/obe.js` (the workbook calculation) is plain JavaScript and still runs
+in the app; the server stores the workbook data and enforces who may change
+which part.
 
 ## Next steps
-- Real auth (Laravel Sanctum) and the API above in place of on-device storage
-- Upload of proposal / final report files for projects
+- Connect the two halves: the head/coordinator store (`context/AdminContext.js`)
+  and the teacher/student data (`context/DepartmentContext.js`) are still
+  separate demo data sets with separate teacher lists. On the backend they
+  should become one: courses the head approves are the offerings teachers see.
 - Script capture (camera / PDF) for term-final scripts
->>>>>>> 0762fc6 (added backend portions)
+- Feedback trends across terms
+- Test on a real Android phone against the server on the same Wi-Fi

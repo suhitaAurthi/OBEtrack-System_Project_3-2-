@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAdmin } from '../../context/AdminContext';
 import DutiesView, { AddDutySheet } from '../../components/DutiesView';
-import { Screen, PageHeader, Button } from '../../components/ui';
+import { Screen, PageHeader, Button } from '../../components/headUi';
 
 export default function DutiesScreen({ route }) {
   const { duties } = useAdmin();

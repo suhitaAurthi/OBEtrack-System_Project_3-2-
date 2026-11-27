@@ -1,16 +1,21 @@
 // DepartmentContext.js — the department's shared data: teachers, the
 // coordinator, course offerings (with the head's approval), course books
-// (marks + CO/PO mapping), student feedback and project marks.
+// (marks + CO/PO mapping), student feedback, project marks and documents.
 //
-// Each action below is one backend call later (see README → "Department
-// backend"). Until then everything is kept on the device (utils/storage.js).
+// Two modes (utils/api.js):
+//   ONLINE   EXPO_PUBLIC_API_URL is set → everything comes from and goes to
+//            the Laravel backend (backend/). Sign-in is real; each role only
+//            receives what it may see. Book edits are sent as small diffs.
+//   OFFLINE  no API URL → the built-in demo, kept on this device.
 //
+// Actions (each is one backend call online):
 //   addTeacher / removeTeacher / setCoordinator   head only
 //   saveOffering / deleteOffering                 coordinator → goes to the head
 //   reviewOffering                                head: approve or ask for edits
 //   updateBook                                    course teachers
 //   submitFeedback                                students (anonymous)
 //   setProjectMarks                               project supervisors
+//   setProjectGithub / uploadProjectDocument      project team members
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
@@ -27,9 +32,19 @@ import { feedbackKey, seedFeedback } from '../utils/feedback';
 import { seedProjectMarks } from '../utils/projects';
 import { STORAGE_KEYS, keysWithPrefix, loadJson, loadMany, removeKeys, saveJson, saveMany } from '../utils/storage';
 import { nowLocalISO } from '../utils/dates';
+import * as API from '../utils/api';
+import { bookForServer, diffBook } from '../utils/bookSync';
+import { currentPushToken, registerForPush } from '../utils/push';
 
-const SCHEMA = 1;
+const SCHEMA = 2;
 const DepartmentContext = createContext(null);
+
+function emptyState() {
+  setFaculty([]);
+  setOfferings([]);
+  clearRosterCache();
+  return { faculty: [], coordinatorId: null, offerings: [], books: {}, feedback: [], feedbackGiven: {}, projectMarks: {}, projectInfo: {} };
+}
 
 function seedState() {
   const faculty = SEED_FACULTY.map((f) => ({ ...f }));
@@ -46,6 +61,7 @@ function seedState() {
     feedback: fb.list,
     feedbackGiven: fb.given,
     projectMarks: seedProjectMarks(),
+    projectInfo: {},
   };
 }
 
@@ -55,6 +71,8 @@ function reducer(state, action) {
       return { ...state, ...action.state };
     case 'RESET':
       return seedState();
+    case 'CLEAR':
+      return emptyState();
 
     case 'ADD_TEACHER':
       return { ...state, faculty: [...state.faculty, action.teacher] };
@@ -97,6 +115,9 @@ function reducer(state, action) {
       return { ...state, books: { ...state.books, [action.id]: { ...next, updatedAt: action.at, updatedBy: action.by } } };
     }
 
+    case 'SET_BOOK':
+      return { ...state, books: { ...state.books, [action.id]: action.book } };
+
     case 'ADD_FEEDBACK':
       return {
         ...state,
@@ -109,6 +130,11 @@ function reducer(state, action) {
       const mine = { ...(course[action.roll] || {}), ...action.patch };
       Object.keys(mine).forEach((k) => { if (mine[k] == null) delete mine[k]; });
       return { ...state, projectMarks: { ...state.projectMarks, [action.courseId]: { ...course, [action.roll]: mine } } };
+    }
+
+    case 'SET_PROJECT_INFO': {
+      const cur = state.projectInfo[action.teamKey] || { github: null, documents: [] };
+      return { ...state, projectInfo: { ...state.projectInfo, [action.teamKey]: { ...cur, ...action.patch } } };
     }
 
     default:
@@ -149,8 +175,14 @@ function bookRoster(offerings, offering) {
 }
 
 export function DepartmentProvider({ children }) {
-  const [state, dispatch] = useReducer(reducer, undefined, seedState);
+  const [state, dispatch] = useReducer(reducer, undefined, API.ONLINE ? emptyState : seedState);
   const [ready, setReady] = useState(false);
+  const [session, setSession] = useState(null); // online: { token, user }
+  const [syncError, setSyncError] = useState(null);
+  const [syncing, setSyncing] = useState(0);
+  const [attendanceFeed, setAttendanceFeed] = useState({ rev: 0, sessions: [], warnings: [] });
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   // Keep the plain data helpers (facultyById, OFFERINGS, getRoster …) in step
   // with the store before any screen renders with the new state.
@@ -163,12 +195,75 @@ export function DepartmentProvider({ children }) {
     synced.current = { faculty: state.faculty, offerings: state.offerings };
   }
 
-  // Stored as one small record (teachers, offerings, feedback, project
-  // marks) plus one record per course book; only changed books are written.
+  // ── online: sign-in, bootstrap ────────────────────────────────────────
+  const serverBooks = useRef({}); // id → book as the server last confirmed it
+
+  const applyBootstrap = useCallback((data) => {
+    const books = {};
+    Object.keys(data.books || {}).forEach((id) => { books[id] = data.books[id]; });
+    serverBooks.current = { ...books };
+    DEFAULT_BOOKS.clear();
+    dispatch({
+      type: 'HYDRATE',
+      state: {
+        faculty: data.faculty || [],
+        coordinatorId: data.coordinatorId || null,
+        offerings: data.offerings || [],
+        books,
+        feedback: data.feedback || [],
+        feedbackGiven: data.feedbackGiven || {},
+        projectMarks: data.projectMarks || {},
+        projectInfo: data.projectInfo || {},
+      },
+    });
+    setAttendanceFeed((f) => ({ rev: f.rev + 1, sessions: data.sessions || [], warnings: data.warnings || [] }));
+  }, []);
+
+  const reload = useCallback(async () => {
+    if (!API.ONLINE) return;
+    const data = await API.api('GET', '/bootstrap', undefined, { timeout: 40000 });
+    applyBootstrap(data);
+  }, [applyBootstrap]);
+
+  const login = useCallback(async (role, username, password) => {
+    const user = await API.login(role, username, password);
+    await reload();
+    setSession({ user });
+    if (user.role === 'student') registerForPush();
+    return user;
+  }, [reload]);
+
+  const logout = useCallback(async () => {
+    if (!API.ONLINE) return;
+    await API.logout(currentPushToken());
+    setSession(null);
+    serverBooks.current = {};
+    dispatch({ type: 'CLEAR' });
+    setAttendanceFeed((f) => ({ rev: f.rev + 1, sessions: [], warnings: [] }));
+  }, []);
+
+  // ── load: restore a signed-in session (online) or the saved demo (offline)
   const savedBooks = useRef({});
   useEffect(() => {
     let alive = true;
     (async () => {
+      if (API.ONLINE) {
+        const s = await API.loadSession();
+        if (s && s.token) {
+          try {
+            const me = await API.api('GET', '/me');
+            await reload();
+            if (alive) setSession({ user: me.user });
+            if (me.user.role === 'student') registerForPush();
+          } catch (e) {
+            await API.logout();
+          }
+        }
+        if (alive) setReady(true);
+        return;
+      }
+      // Offline: one small record (teachers, offerings, feedback, project
+      // marks) plus one record per course book; only changed books are written.
       const saved = await loadJson(STORAGE_KEYS.department);
       if (saved && saved.schema === SCHEMA && saved.state) {
         const keys = (saved.bookIds || []).map((id) => STORAGE_KEYS.bookPrefix + id);
@@ -182,10 +277,10 @@ export function DepartmentProvider({ children }) {
       if (alive) setReady(true);
     })();
     return () => { alive = false; };
-  }, []);
+  }, [reload]);
 
   useEffect(() => {
-    if (!ready) return undefined;
+    if (!ready || API.ONLINE) return undefined;
     const t = setTimeout(() => {
       const { books, ...rest } = state;
       const changed = {};
@@ -198,42 +293,174 @@ export function DepartmentProvider({ children }) {
     return () => clearTimeout(t);
   }, [state, ready]);
 
-  const addTeacher = useCallback(({ name, email, phone, designation }) => {
+  // Runs an online call; shows its error in the sync banner and rethrows.
+  const call = useCallback(async (fn) => {
+    setSyncing((n) => n + 1);
+    try {
+      const out = await fn();
+      setSyncError(null);
+      return out;
+    } catch (e) {
+      setSyncError(e.message || 'Something went wrong.');
+      throw e;
+    } finally {
+      setSyncing((n) => n - 1);
+    }
+  }, []);
+
+  // ── book sync (online): send what changed, a moment after the last edit ──
+  const bookTimers = useRef({});
+  const flushBook = useCallback(async (id) => {
+    const current = stateRef.current.books[id];
+    if (!current) return;
+    const base = serverBooks.current[id];
+    try {
+      if (!base) {
+        await call(() => API.api('PUT', `/books/${encodeURIComponent(id)}`, { book: bookForServer(current) }));
+        serverBooks.current[id] = current;
+        return;
+      }
+      const sets = diffBook(base, current);
+      if (!sets.length) return;
+      await call(() => API.api('PATCH', `/books/${encodeURIComponent(id)}`, { sets }));
+      // What was sent is now the server's copy; edits made meanwhile have
+      // their own timer and are diffed against it.
+      serverBooks.current[id] = current;
+    } catch (e) {
+      if (e.status === 0) {
+        // offline for a moment: try again shortly, nothing is lost meanwhile
+        bookTimers.current[id] = setTimeout(() => flushBook(id), 5000);
+        return;
+      }
+      // refused (permissions, validation): show the server's copy again
+      try {
+        const res = await API.api('GET', `/books/${encodeURIComponent(id)}`);
+        serverBooks.current[id] = res.book;
+        dispatch({ type: 'SET_BOOK', id, book: res.book });
+      } catch (e2) {
+        // keep the local copy; the banner already says what happened
+      }
+    }
+  }, [call]);
+
+  const updateBook = useCallback((offering, fn, by) => {
+    const id = bookIdFor(offering);
+    dispatch({ type: 'UPDATE_BOOK', id, base: defaultBook(offering), fn, at: nowLocalISO(), by: by || null });
+    if (!API.ONLINE) return;
+    clearTimeout(bookTimers.current[id]);
+    bookTimers.current[id] = setTimeout(() => flushBook(id), 700);
+  }, [flushBook]);
+
+  // ── head ──────────────────────────────────────────────────────────────
+  const addTeacher = useCallback(async ({ name, email, phone, designation }) => {
+    if (API.ONLINE) {
+      const res = await call(() => API.api('POST', '/teachers', { name: name.trim(), email: email.trim(), phone: (phone || '').trim(), designation: (designation || '').trim() }));
+      dispatch({ type: 'ADD_TEACHER', teacher: res.teacher });
+      return { teacher: res.teacher, password: res.initialPassword };
+    }
     const base = String(email || name).split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '') || 'teacher';
     const teacher = { id: newId('t'), name: name.trim(), email: email.trim(), phone: (phone || '').trim(), designation: (designation || 'Lecturer').trim(), username: base };
     dispatch({ type: 'ADD_TEACHER', teacher });
-    return teacher;
-  }, []);
-  const removeTeacher = useCallback((id) => dispatch({ type: 'REMOVE_TEACHER', id }), []);
-  const setCoordinator = useCallback((id) => dispatch({ type: 'SET_COORDINATOR', id }), []);
+    return { teacher, password: 'teacher123' };
+  }, [call]);
+
+  const removeTeacher = useCallback(async (id) => {
+    if (API.ONLINE) await call(() => API.api('DELETE', `/teachers/${id}`));
+    dispatch({ type: 'REMOVE_TEACHER', id });
+  }, [call]);
+
+  const setCoordinator = useCallback(async (id) => {
+    if (API.ONLINE) await call(() => API.api('PUT', '/settings/coordinator', { teacherId: id }));
+    dispatch({ type: 'SET_COORDINATOR', id });
+  }, [call]);
 
   // Coordinator: every change goes (back) to the head as a proposal.
-  const saveOffering = useCallback((offering) => {
+  const saveOffering = useCallback(async (offering) => {
+    if (API.ONLINE) {
+      const body = {
+        code: offering.code, title: offering.title, type: offering.type, courseId: offering.courseId, batchId: offering.batchId,
+        session: offering.session, year: offering.year, term: offering.term, teacherIds: offering.teacherIds,
+        extraRolls: offering.extraRolls || [], routine: offering.routine || [],
+      };
+      const res = await call(() => (offering.id ? API.api('PUT', `/offerings/${offering.id}`, body) : API.api('POST', '/offerings', body)));
+      dispatch({ type: 'SAVE_OFFERING', offering: res.offering });
+      return res.offering.id;
+    }
     const saved = { ...offering, id: offering.id || newId('o'), status: 'proposed', headNote: '', proposedAt: nowLocalISO() };
     dispatch({ type: 'SAVE_OFFERING', offering: saved });
     return saved.id;
-  }, []);
-  const deleteOffering = useCallback((id) => dispatch({ type: 'DELETE_OFFERING', id }), []);
+  }, [call]);
+
+  const deleteOffering = useCallback(async (id) => {
+    if (API.ONLINE) await call(() => API.api('DELETE', `/offerings/${id}`));
+    dispatch({ type: 'DELETE_OFFERING', id });
+  }, [call]);
+
   // Head: 'approved' or 'changes' (with a note for the coordinator).
-  const reviewOffering = useCallback((offering, decision, note = '') => {
+  const reviewOffering = useCallback(async (offering, decision, note = '') => {
+    if (API.ONLINE) {
+      const res = await call(() => API.api('POST', `/offerings/${offering.id}/review`, { decision, note }));
+      dispatch({ type: 'SAVE_OFFERING', offering: res.offering });
+      if (decision === 'approved') reload().catch(() => {}); // the new course's book may now be visible
+      return;
+    }
     dispatch({ type: 'SAVE_OFFERING', offering: { ...offering, status: decision, headNote: decision === 'changes' ? note : '', reviewedAt: nowLocalISO() } });
-  }, []);
+  }, [call, reload]);
 
-  const updateBook = useCallback((offering, fn, by) => {
-    dispatch({ type: 'UPDATE_BOOK', id: bookIdFor(offering), base: defaultBook(offering), fn, at: nowLocalISO(), by: by || null });
-  }, []);
-
-  const submitFeedback = useCallback(({ offeringId, teacherId, roll, ratings, comment }) => {
+  // ── students ──────────────────────────────────────────────────────────
+  const submitFeedback = useCallback(async ({ offeringId, teacherId, roll, ratings, comment }) => {
+    if (API.ONLINE) await call(() => API.api('POST', '/feedback', { offeringId, teacherId, ratings, comment: (comment || '').trim() }));
     dispatch({
       type: 'ADD_FEEDBACK',
       key: feedbackKey(roll, offeringId, teacherId),
       entry: { id: newId('fb'), offeringId, teacherId, ratings, comment: (comment || '').trim() },
     });
-  }, []);
+  }, [call]);
 
-  const setProjectMarks = useCallback((courseId, roll, patch) => dispatch({ type: 'SET_PROJECT_MARKS', courseId, roll, patch }), []);
+  // ── projects ──────────────────────────────────────────────────────────
+  const setProjectMarks = useCallback(async (courseId, roll, patch) => {
+    const before = ((stateRef.current.projectMarks[courseId] || {})[roll]) || {};
+    dispatch({ type: 'SET_PROJECT_MARKS', courseId, roll, patch });
+    if (!API.ONLINE) return;
+    try {
+      await call(() => API.api('PUT', `/projects/${courseId}/marks/${roll}`, { marks: patch }));
+    } catch (e) {
+      const undo = {};
+      Object.keys(patch).forEach((k) => { undo[k] = before[k] == null ? null : before[k]; });
+      dispatch({ type: 'SET_PROJECT_MARKS', courseId, roll, patch: undo });
+    }
+  }, [call]);
+
+  const setProjectGithub = useCallback(async (courseId, teamKey, url) => {
+    let github = url ? url.trim() : null;
+    if (API.ONLINE) github = (await call(() => API.api('PUT', `/projects/${courseId}/github`, { url: github }))).github;
+    dispatch({ type: 'SET_PROJECT_INFO', teamKey, patch: { github } });
+  }, [call]);
+
+  // file: from utils/files.js pickDocument()
+  const uploadProjectDocument = useCallback(async (courseId, teamKey, kind, file, roll) => {
+    const cur = (stateRef.current.projectInfo[teamKey] || { documents: [] }).documents || [];
+    let doc;
+    if (API.ONLINE) {
+      const res = await call(() => API.api('POST', `/projects/${courseId}/documents`, undefined, { form: API.fileForm(file, { kind }), timeout: 120000 }));
+      doc = res.document;
+    } else {
+      // Offline demo: the file stays on this phone; only its details are kept.
+      doc = { id: newId('doc'), kind, name: file.name, size: file.size || null, mime: file.mime, uploadedBy: roll, uploadedAt: nowLocalISO().replace('T', ' '), localUri: file.uri || null };
+    }
+    dispatch({ type: 'SET_PROJECT_INFO', teamKey, patch: { documents: [doc, ...cur] } });
+    return doc;
+  }, [call]);
+
+  // → a URL to open the document (a short-lived signed link online)
+  const documentUrl = useCallback(async (doc) => {
+    if (!API.ONLINE) return doc.localUri || null;
+    const res = await call(() => API.api('GET', `/projects/documents/${doc.id}/link`));
+    return res.url;
+  }, [call]);
 
   const resetDemo = useCallback(async () => {
+    if (API.ONLINE) return;
     await removeKeys([STORAGE_KEYS.department, ...(await keysWithPrefix(STORAGE_KEYS.bookPrefix))]);
     savedBooks.current = {};
     DEFAULT_BOOKS.clear();
@@ -244,9 +471,20 @@ export function DepartmentProvider({ children }) {
     () => ({
       ...state,
       ready,
+      online: API.ONLINE,
+      apiUrl: API.API_URL,
+      session,
+      syncError,
+      syncing: syncing > 0,
+      clearSyncError: () => setSyncError(null),
+      attendanceFeed,
       liveOfferings: state.offerings.filter(isLive),
       bookFor: (offering) => state.books[bookIdFor(offering)] || defaultBook(offering),
       rosterFor: (offering) => bookRoster(state.offerings, offering),
+      login,
+      logout,
+      reload,
+      call,
       addTeacher,
       removeTeacher,
       setCoordinator,
@@ -256,9 +494,12 @@ export function DepartmentProvider({ children }) {
       updateBook,
       submitFeedback,
       setProjectMarks,
+      setProjectGithub,
+      uploadProjectDocument,
+      documentUrl,
       resetDemo,
     }),
-    [state, ready, addTeacher, removeTeacher, setCoordinator, saveOffering, deleteOffering, reviewOffering, updateBook, submitFeedback, setProjectMarks, resetDemo]
+    [state, ready, session, syncError, syncing, attendanceFeed, login, logout, reload, call, addTeacher, removeTeacher, setCoordinator, saveOffering, deleteOffering, reviewOffering, updateBook, submitFeedback, setProjectMarks, setProjectGithub, uploadProjectDocument, documentUrl, resetDemo]
   );
 
   return <DepartmentContext.Provider value={value}>{children}</DepartmentContext.Provider>;
@@ -277,4 +518,13 @@ export function useBook(offering) {
   const roster = rosterFor(offering);
   const update = useCallback((fn, by) => updateBook(offering, fn, by), [updateBook, offering]);
   return { book, roster, update };
+}
+
+// Sign out and go back to the login screen (online: also ends the session).
+export function useSignOut(navigation) {
+  const { logout } = useDepartment();
+  return useCallback(async () => {
+    await logout();
+    navigation.replace('Login');
+  }, [logout, navigation]);
 }

@@ -130,7 +130,7 @@ export function StoreProvider({ children }) {
   const [activity, setActivity] = useState([
     { id: 'a0', actor: 'Coordinator', text: 'Sent 2 changes to the head for approval', at: ago(35) },
     { id: 'a1', actor: 'Head', text: 'Posted notice "CO-PO mappings due" to All teachers', at: ago(60 * 26) },
-    { id: 'a2', actor: 'Head', text: 'Approved Dr. Mahbub Alam for CSE 4101 (Sections A and B)', at: ago(60 * 50) },
+    { id: 'a2', actor: 'Head', text: 'Approved Prof. Dr. Anwar Hossain for CSE 4101 (Sections A and B)', at: ago(60 * 50) },
   ]);
 
   const log = useCallback((actor, text) => {

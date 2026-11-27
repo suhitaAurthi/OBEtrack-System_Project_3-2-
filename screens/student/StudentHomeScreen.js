@@ -1,18 +1,26 @@
 // Dashboard — profile summary, Best / Average / Worst, notices, courses,
 // upcoming tests and recently published marks.
-import React, { useMemo } from 'react';
-import { ScrollView, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { ScrollView, View, Text, StyleSheet, TouchableOpacity, RefreshControl } from 'react-native';
+import { useDepartment } from '../../context/DepartmentContext';
 import { useStudent, useMyResults } from '../../context/StudentContext';
 import { useAttendance } from '../../context/AttendanceContext';
-import { Card, Bar, Notice, Pill, SectionTitle, TypeBadge, C, STATUS_COLORS } from '../../components/teacher/ui';
-import { Avatar, ScoreTile, scoreColor, Empty } from '../../components/student/ui';
+import { Card, Bar, Notice, ProjectBadge, SectionTitle, TypeBadge, C, STATUS_COLORS, InkStatusArea, PortalBand } from '../../components/teacher/ui';
+import { ScoreTile, scoreColor, Empty } from '../../components/student/ui';
 import { buildNotices, fmtMark, itemLabel, overallStanding, recentMarks, upcomingTests } from '../../utils/results';
 import { attendanceStatus } from '../../utils/attendance';
 import { formatShort, relativeDay } from '../../utils/dates';
 
 export default function StudentHomeScreen({ navigation }) {
-  const { student, myOfferings, project } = useStudent();
+  const { student, myOfferings, project, logout } = useStudent();
   const { warnings } = useAttendance();
+  const { online, reload } = useDepartment();
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    await reload().catch(() => {});
+    setRefreshing(false);
+  };
   const results = useMyResults();
 
   const standing = useMemo(() => overallStanding(results, project), [results, project]);
@@ -26,20 +34,15 @@ export default function StudentHomeScreen({ navigation }) {
   const openRow = (row) => (row.project ? navigation.navigate('Projects') : openCourse(row.id));
 
   return (
-    <ScrollView contentContainerStyle={s.container}>
-      <Card style={s.hero}>
-        <Avatar name={student.name} />
-        <View style={{ flex: 1, marginLeft: 12 }}>
-          <Text style={s.hello}>Hi, {student.name.split(' ')[0]}</Text>
-          <Text style={s.sub}>
-            {student.roll} · {student.batchId} · {student.yearLabel}
-          </Text>
-          <View style={s.pills}>
-            <Pill label={`Section ${student.section}`} style={s.pill} />
-            <Pill label={`Lab group ${student.labGroup}`} style={s.pill} />
-          </View>
-        </View>
-      </Card>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+    <InkStatusArea />
+    <ScrollView contentContainerStyle={s.container} refreshControl={online ? <RefreshControl refreshing={refreshing} onRefresh={refresh} /> : undefined}>
+      <PortalBand
+        kicker={`${student.roll}, ${student.batchId}, ${student.yearLabel}`}
+        title={`Hi, ${student.name.split(' ')[0]}`}
+        subtitle={`Section ${student.section}, lab group ${student.labGroup}`}
+        onLogout={logout}
+      />
 
       <Card style={s.statsCard}>
         <Stat value={myOfferings.length + (project ? 1 : 0)} label="courses this term" />
@@ -115,7 +118,7 @@ export default function StudentHomeScreen({ navigation }) {
             <View style={{ flex: 1 }}>
               <View style={s.rowTop}>
                 <Text style={s.code}>{project.course.code}</Text>
-                <Pill label="Project" color="#0E7490" soft="#CFFAFE" />
+                <ProjectBadge />
               </View>
               <Text style={s.courseTitle} numberOfLines={1}>
                 {project.topic.title}
@@ -198,6 +201,7 @@ export default function StudentHomeScreen({ navigation }) {
         )}
       </Card>
     </ScrollView>
+    </View>
   );
 }
 

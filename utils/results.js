@@ -142,11 +142,15 @@ function groupItem({ book, offering, sheet, g, kind, cfg, pick, roll, roster }) 
   item.missed = !hasAny(mine, cols);
   item.absent = item.missed;
   item.obtained = sumCols(mine, cols);
+  // Online, a student's book holds only their own marks; the server sends
+  // the class average / highest as aggregates.
+  if (book.stats) return { ...item, ...(book.stats[key] || { avg: null, highest: null }) };
   const others = roster.map((st) => pick(cfg.marks[st.roll])).filter((row) => hasAny(row, cols)).map((row) => sumCols(row, cols));
   return { ...item, ...classStats(others) };
 }
 
 function singleItem({ book, offering, key, kind, label, max, value, values }) {
+  if (book.stats && book.stats[key]) values = null;
   if (!max) return null;
   const shown = isPublished(book, key);
   return {
@@ -163,7 +167,7 @@ function singleItem({ book, offering, key, kind, label, max, value, values }) {
     upcoming: false,
     obtained: shown ? Number(value) || 0 : null,
     missed: shown && value == null,
-    ...(shown ? classStats(values.filter((v) => v != null)) : { avg: null, highest: null }),
+    ...(shown ? (values ? classStats(values.filter((v) => v != null)) : book.stats[key]) : { avg: null, highest: null }),
   };
 }
 
@@ -193,7 +197,7 @@ export function assessmentItems(offering, roll, book) {
       upcoming: false,
       obtained: shown ? total(roll) : null,
       missed: shown && !sat(roll),
-      ...(shown ? classStats(roster.filter((st) => sat(st.roll)).map((st) => total(st.roll))) : { avg: null, highest: null }),
+      ...(shown ? (book.stats ? book.stats.final || { avg: null, highest: null } : classStats(roster.filter((st) => sat(st.roll)).map((st) => total(st.roll)))) : { avg: null, highest: null }),
     });
   }
   if (offering.type !== 'theory' && book.lab) {
@@ -353,11 +357,14 @@ export function buildNotices(student, results, warnings) {
     const o = r.offering;
     const sent = warnings.filter((w) => w.offeringId === o.id && w.rolls.includes(student.roll));
     if (sent.length) {
-      const by = facultyById(sent[sent.length - 1].sentBy);
+      const last = sent[sent.length - 1];
+      const by = facultyById(last.sentBy);
       notices.push({
-        kind: 'error',
+        kind: last.level === 'warn' ? 'warn' : 'error',
         offeringId: o.id,
-        text: `${o.code}: attendance warning from ${by ? by.name : 'your teacher'}. You're at ${r.att.pct}%.`,
+        text: last.auto
+          ? `${o.code}: automatic attendance alert — you're at ${r.att.pct}%, ${last.level === 'risk' ? `below ${ATTENDANCE_RULES.eligiblePct}%: not eligible for the term final yet` : `below ${ATTENDANCE_RULES.warnPct}%`}.`
+          : `${o.code}: attendance warning from ${by ? by.name : 'your teacher'}. You're at ${r.att.pct}%.`,
       });
     } else if (r.att.status === 'risk') {
       notices.push({

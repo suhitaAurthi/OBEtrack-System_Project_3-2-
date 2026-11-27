@@ -3,7 +3,7 @@
 import React, { useLayoutEffect, useMemo } from 'react';
 import { ScrollView, View, Text, StyleSheet, Linking } from 'react-native';
 import { useStudent } from '../../context/StudentContext';
-import { Button, Card, Pill, SectionTitle, TypeBadge, C } from '../../components/teacher/ui';
+import { Button, Card, Pill, SectionTitle, TypeBadge, ProjectBadge, C } from '../../components/teacher/ui';
 import { Avatar, InfoRow } from '../../components/student/ui';
 import { facultyById } from '../../data/attendanceData';
 import { FACULTY_PROFILE } from '../../data/studentData';
@@ -65,7 +65,7 @@ export default function StudentTeacherScreen({ route, navigation }) {
                   <Text style={s.code}>{c.code}</Text>
                   <Text style={s.courseTitle}>{c.title}</Text>
                 </View>
-                {c.type === 'project' ? <Pill label="Project" color="#0E7490" soft="#CFFAFE" /> : <TypeBadge type={c.type} />}
+                {c.type === 'project' ? <ProjectBadge /> : <TypeBadge type={c.type} />}
               </View>
             ))}
           </Card>

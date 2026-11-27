@@ -11,7 +11,7 @@ import { useAdmin } from '../context/AdminContext';
 import { DUTY_TYPES, LABS } from '../data/mockData';
 import { TeacherPickerSheet } from './AssignSheets';
 import { ReviewSheet, ChangeBadge, HeadNotes } from './Review';
-import { Section, Row, Avatar, IconButton, EmptyState, Sheet, Button, Chip, OptionRow } from './ui';
+import { Section, Row, Avatar, IconButton, EmptyState, Sheet, Button, Chip, OptionRow } from './headUi';
 import { colors, space } from '../theme';
 
 export default function DutiesView({ onAdd }) {

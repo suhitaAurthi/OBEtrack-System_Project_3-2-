@@ -73,7 +73,7 @@ export default function MiniCalendar({ value, onChange, markedDates = {}, routin
                     style={[
                       s.dayText,
                       weekend && { color: C.faint },
-                      disabled && { color: '#CBD5E1' },
+                      disabled && { color: C.lineStrong },
                       selected && { color: '#fff', fontWeight: '700' },
                     ]}
                   >
@@ -104,7 +104,7 @@ const s = StyleSheet.create({
   head: { flex: 1, textAlign: 'center', fontSize: 11, fontWeight: '700', color: C.muted, paddingVertical: 4 },
   cell: { flex: 1, alignItems: 'center', paddingVertical: 2 },
   day: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  routineDay: { backgroundColor: '#EFF6FF' },
+  routineDay: { backgroundColor: C.blueFaint },
   todayDay: { borderWidth: 1.5, borderColor: C.blue },
   selectedDay: { backgroundColor: C.blue },
   dayText: { fontSize: 14, color: C.ink },

@@ -1,9 +1,10 @@
 // Today — the screen a teacher lands on. Today's routine classes with a
 // one-tap "Take attendance", anything left pending, and students at risk.
-import React, { useMemo } from 'react';
-import { ScrollView, View, Text, StyleSheet } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { ScrollView, View, Text, StyleSheet, RefreshControl } from 'react-native';
+import { useDepartment } from '../../context/DepartmentContext';
 import { useAttendance, useTeacher } from '../../context/AttendanceContext';
-import { Card, Button, SessionPill, Stat, SectionTitle, TypeBadge, C, Notice } from '../../components/teacher/ui';
+import { Card, Button, SessionPill, Stat, SectionTitle, TypeBadge, C, Notice, InkStatusArea, PortalBand } from '../../components/teacher/ui';
 import { formatLong, formatShort, relativeDay, todayISO, weekdayOf } from '../../utils/dates';
 import {
   countRecords,
@@ -25,8 +26,15 @@ function greeting() {
 }
 
 export default function TeacherTodayScreen({ navigation }) {
-  const { teacher, myOfferings } = useTeacher();
+  const { teacher, myOfferings, logout, fromAdmin } = useTeacher();
   const { sessions, drafts, createSession } = useAttendance();
+  const { online, reload } = useDepartment();
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    await reload().catch(() => {});
+    setRefreshing(false);
+  };
   const today = todayISO();
   const wd = weekdayOf(today);
   const myIds = useMemo(() => new Set(myOfferings.map((o) => o.id)), [myOfferings]);
@@ -98,11 +106,16 @@ export default function TeacherTodayScreen({ navigation }) {
   };
 
   return (
-    <ScrollView contentContainerStyle={s.container}>
-      <Text style={s.hello}>
-        {greeting()}, {teacher.name}
-      </Text>
-      <Text style={s.date}>{formatLong(today)}</Text>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+    <InkStatusArea />
+    <ScrollView contentContainerStyle={s.container} refreshControl={online ? <RefreshControl refreshing={refreshing} onRefresh={refresh} /> : undefined}>
+      <PortalBand
+        kicker={`${teacher.name}, ${teacher.designation}`}
+        title={greeting()}
+        subtitle={formatLong(today)}
+        onLogout={logout}
+        logoutLabel={fromAdmin ? 'Back to admin' : 'Log out'}
+      />
 
       <Card style={s.statsCard}>
         <Stat value={todayItems.length} label="classes today" />
@@ -223,6 +236,7 @@ export default function TeacherTodayScreen({ navigation }) {
         ))
       )}
     </ScrollView>
+    </View>
   );
 }
 

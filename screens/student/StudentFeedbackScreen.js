@@ -21,6 +21,9 @@ export default function StudentFeedbackScreen({ route, navigation }) {
     if (offering) navigation.setOptions({ title: `Feedback · ${offering.code}` });
   }, [navigation, offering]);
 
+  // Hooks first: they must run on every render, even when we return early.
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   if (!offering) {
     return (
       <Screen>
@@ -32,8 +35,17 @@ export default function StudentFeedbackScreen({ route, navigation }) {
   const complete = FEEDBACK_QUESTIONS.every((q) => ratings[q.key]);
   const teacher = facultyById(teacherId);
 
-  const submit = () => {
-    submitFeedback({ offeringId: offering.id, teacherId, roll: student.roll, ratings, comment });
+  const submit = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await submitFeedback({ offeringId: offering.id, teacherId, roll: student.roll, ratings, comment });
+    } catch (e) {
+      setError(e.message || 'Could not send your feedback.');
+      setBusy(false);
+      return;
+    }
+    setBusy(false);
     setSent(`Thanks. Your feedback for ${teacher ? teacher.name : 'the teacher'} was sent anonymously.`);
     setRatings({});
     setComment('');
@@ -82,7 +94,8 @@ export default function StudentFeedbackScreen({ route, navigation }) {
             </Card>
           ))}
           <Input value={comment} onChangeText={setComment} placeholder="Comment (optional)" multiline style={{ minHeight: 70, textAlignVertical: 'top' }} />
-          <Button title="Send feedback" onPress={submit} disabled={!complete} style={{ marginTop: 12 }} />
+          {!!error && <Notice kind="error" style={{ marginTop: 10 }}>{error}</Notice>}
+          <Button title="Send feedback" onPress={submit} disabled={!complete} loading={busy} style={{ marginTop: 12 }} />
         </>
       )}
     </Screen>
