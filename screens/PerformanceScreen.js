@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 // PerformanceScreen.js
 // OBE tab. Readiness: which courses have finished their OBE paperwork,
 // with CO-PO mapping approval and reminders. Attainment: CO / PO / PEO
@@ -13,7 +12,7 @@ import {
 import {
   Screen, PageHeader, Segmented, Chip, ChipRow, Section, Row, Button, Sheet, OptionRow, IconButton,
   ProgressBar, TypeBadge, Badge, EmptyState,
-} from '../components/ui';
+} from '../components/headUi';
 import { colors, space } from '../theme';
 
 const VIEW_MODES = [
@@ -312,6 +311,3 @@ const styles = StyleSheet.create({
   coLabel: { width: 34, fontSize: 12, fontWeight: '700', color: colors.inkSoft },
   coValue: { width: 38, textAlign: 'right', fontSize: 12, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
 });
-=======
-export { default } from './shared/PerformanceScreen';
->>>>>>> 0762fc6 (added backend portions)
