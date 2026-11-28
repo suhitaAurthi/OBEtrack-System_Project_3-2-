@@ -21,11 +21,6 @@
     },
     "extra": {
       "eas": {}
-    },
-    "web": {
-      "bundler": "metro",
-      "output": "single",
-      "name": "OBEtrack"
     }
   }
 }

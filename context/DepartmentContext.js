@@ -18,7 +18,6 @@
 //   setProjectGithub / uploadProjectDocument      project team members
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Platform } from 'react-native';
 import {
   SEED_COORDINATOR_ID,
   SEED_FACULTY,
@@ -280,22 +279,19 @@ export function DepartmentProvider({ children }) {
     return () => { alive = false; };
   }, [reload]);
 
-  // Offline: write the demo (only changed books) to this device's storage.
-  const persistOffline = useCallback(() => {
-    const { books, ...rest } = stateRef.current;
-    const changed = {};
-    Object.keys(books).forEach((id) => {
-      if (savedBooks.current[id] !== books[id]) changed[STORAGE_KEYS.bookPrefix + id] = books[id];
-    });
-    saveMany(changed).then((ok) => { if (ok) Object.keys(books).forEach((id) => { savedBooks.current[id] = books[id]; }); });
-    saveJson(STORAGE_KEYS.department, { schema: SCHEMA, state: rest, bookIds: Object.keys(books) });
-  }, []);
-
   useEffect(() => {
     if (!ready || API.ONLINE) return undefined;
-    const t = setTimeout(persistOffline, 600);
+    const t = setTimeout(() => {
+      const { books, ...rest } = state;
+      const changed = {};
+      Object.keys(books).forEach((id) => {
+        if (savedBooks.current[id] !== books[id]) changed[STORAGE_KEYS.bookPrefix + id] = books[id];
+      });
+      saveMany(changed).then((ok) => { if (ok) Object.keys(books).forEach((id) => { savedBooks.current[id] = books[id]; }); });
+      saveJson(STORAGE_KEYS.department, { schema: SCHEMA, state: rest, bookIds: Object.keys(books) });
+    }, 600);
     return () => clearTimeout(t);
-  }, [state, ready, persistOffline]);
+  }, [state, ready]);
 
   // Runs an online call; shows its error in the sync banner and rethrows.
   const call = useCallback(async (fn) => {
@@ -354,55 +350,6 @@ export function DepartmentProvider({ children }) {
     clearTimeout(bookTimers.current[id]);
     bookTimers.current[id] = setTimeout(() => flushBook(id), 700);
   }, [flushBook]);
-
-  // ── web only: a browser tab can be refreshed or closed while a save is
-  // still waiting (the short delays above). Save at once when the tab is
-  // hidden or left; online, also ask the browser to confirm leaving while
-  // the server hasn't got the change yet. Phones never run this.
-  useEffect(() => {
-    // (not before the saved data has loaded, or the demo seed would be saved over it)
-    if (Platform.OS !== 'web' || typeof window === 'undefined' || !ready) return undefined;
-    const sent = new Map(); // book id → the copy sent from here
-    const pendingIds = () => {
-      const { books } = stateRef.current;
-      return Object.keys(books).filter((id) => {
-        if (!API.ONLINE) return savedBooks.current[id] !== books[id];
-        const base = serverBooks.current[id];
-        return !base || (base !== books[id] && diffBook(base, books[id]).length > 0);
-      });
-    };
-    const flushNow = () => {
-      const ids = pendingIds();
-      if (!ids.length) return false;
-      if (!API.ONLINE) {
-        persistOffline(); // browser storage is written at once
-        return false;
-      }
-      const { books } = stateRef.current;
-      ids.forEach((id) => {
-        if (sent.get(id) === books[id]) return; // this exact copy is already on its way
-        sent.set(id, books[id]);
-        clearTimeout(bookTimers.current[id]);
-        flushBook(id);
-      });
-      return true;
-    };
-    const onBeforeUnload = (e) => {
-      if (flushNow()) {
-        e.preventDefault();
-        e.returnValue = ''; // older browsers need this to show the prompt
-      }
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') flushNow();
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      window.removeEventListener('beforeunload', onBeforeUnload);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
-  }, [ready, flushBook, persistOffline]);
 
   // ── head ──────────────────────────────────────────────────────────────
   const addTeacher = useCallback(async ({ name, email, phone, designation }) => {

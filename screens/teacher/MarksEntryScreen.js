@@ -6,7 +6,7 @@
 // validation does. Changes are kept until "Save marks" (and saved when the
 // screen is left), so a wrong tap never touches the saved sheet.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ScrollView, Platform } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, ScrollView } from 'react-native';
 import { useAttendance, useTeacher } from '../../context/AttendanceContext';
 import { useBook } from '../../context/DepartmentContext';
 import { Button, Chip, MarkInput, Notice, Pill, Segmented, Select, Toggle, C, SPACE } from '../../components/ui';
@@ -141,19 +141,6 @@ export default function MarksEntryScreen({ route, navigation }) {
     return true;
   };
   useEffect(() => () => { commit(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Web: marks typed but not saved yet exist only on this screen, and a
-  // browser refresh or tab close doesn't leave the screen. Ask the browser to
-  // confirm first. (Phones keep saving when the screen is left, as before.)
-  useEffect(() => {
-    if (Platform.OS !== 'web' || typeof window === 'undefined' || !dirty) return undefined;
-    const warn = (e) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
 
   const save = () => {
     const n = Object.keys(changes).length;
