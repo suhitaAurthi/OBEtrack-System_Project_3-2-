@@ -182,6 +182,14 @@ export function DepartmentProvider({ children }) {
   const [syncError, setSyncError] = useState(null);
   const [syncing, setSyncing] = useState(0);
   const [attendanceFeed, setAttendanceFeed] = useState({ rev: 0, sessions: [], warnings: [] });
+  // Where each course book's latest edit is: book id → { state, message, at }
+  //   state: 'pending' (waiting to be sent) | 'saving' | 'saved'
+  //          | 'retrying' (no connection; tried again shortly) | 'failed' (refused)
+  // For screens that show save progress (the desktop marks grid).
+  const [bookStatus, setBookStatus] = useState({});
+  const markBook = useCallback((id, state, message = null) => {
+    setBookStatus((m) => ({ ...m, [id]: { state, message, at: nowLocalISO() } }));
+  }, []);
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -239,6 +247,7 @@ export function DepartmentProvider({ children }) {
     await API.logout(currentPushToken());
     setSession(null);
     serverBooks.current = {};
+    setBookStatus({});
     dispatch({ type: 'CLEAR' });
     setAttendanceFeed((f) => ({ rev: f.rev + 1, sessions: [], warnings: [] }));
   }, []);
@@ -320,22 +329,31 @@ export function DepartmentProvider({ children }) {
     const base = serverBooks.current[id];
     try {
       if (!base) {
+        markBook(id, 'saving');
         await call(() => API.api('PUT', `/books/${encodeURIComponent(id)}`, { book: bookForServer(current) }));
         serverBooks.current[id] = current;
+        if (stateRef.current.books[id] === current) markBook(id, 'saved');
         return;
       }
       const sets = diffBook(base, current);
-      if (!sets.length) return;
+      if (!sets.length) {
+        if (stateRef.current.books[id] === current) markBook(id, 'saved');
+        return;
+      }
+      markBook(id, 'saving');
       await call(() => API.api('PATCH', `/books/${encodeURIComponent(id)}`, { sets }));
       // What was sent is now the server's copy; edits made meanwhile have
       // their own timer and are diffed against it.
       serverBooks.current[id] = current;
+      if (stateRef.current.books[id] === current) markBook(id, 'saved');
     } catch (e) {
       if (e.status === 0) {
         // offline for a moment: try again shortly, nothing is lost meanwhile
+        markBook(id, 'retrying', e.message);
         bookTimers.current[id] = setTimeout(() => flushBook(id), 5000);
         return;
       }
+      markBook(id, 'failed', e.message || 'The server refused the change.');
       // refused (permissions, validation): show the server's copy again
       try {
         const res = await API.api('GET', `/books/${encodeURIComponent(id)}`);
@@ -345,15 +363,19 @@ export function DepartmentProvider({ children }) {
         // keep the local copy; the banner already says what happened
       }
     }
-  }, [call]);
+  }, [call, markBook]);
 
   const updateBook = useCallback((offering, fn, by) => {
     const id = bookIdFor(offering);
     dispatch({ type: 'UPDATE_BOOK', id, base: defaultBook(offering), fn, at: nowLocalISO(), by: by || null });
-    if (!API.ONLINE) return;
+    if (!API.ONLINE) {
+      markBook(id, 'saved'); // kept on this device (written a moment later)
+      return;
+    }
+    markBook(id, 'pending');
     clearTimeout(bookTimers.current[id]);
     bookTimers.current[id] = setTimeout(() => flushBook(id), 700);
-  }, [flushBook]);
+  }, [flushBook, markBook]);
 
   // ── web only: a browser tab can be refreshed or closed while a save is
   // still waiting (the short delays above). Save at once when the tab is
@@ -533,6 +555,7 @@ export function DepartmentProvider({ children }) {
       attendanceFeed,
       liveOfferings: state.offerings.filter(isLive),
       bookFor: (offering) => state.books[bookIdFor(offering)] || defaultBook(offering),
+      bookStatusFor: (offering) => bookStatus[bookIdFor(offering)] || null,
       rosterFor: (offering) => bookRoster(state.offerings, offering),
       login,
       logout,
@@ -552,7 +575,7 @@ export function DepartmentProvider({ children }) {
       documentUrl,
       resetDemo,
     }),
-    [state, ready, session, syncError, syncing, attendanceFeed, login, logout, reload, call, addTeacher, removeTeacher, setCoordinator, saveOffering, deleteOffering, reviewOffering, updateBook, submitFeedback, setProjectMarks, setProjectGithub, uploadProjectDocument, documentUrl, resetDemo]
+    [state, bookStatus, ready, session, syncError, syncing, attendanceFeed, login, logout, reload, call, addTeacher, removeTeacher, setCoordinator, saveOffering, deleteOffering, reviewOffering, updateBook, submitFeedback, setProjectMarks, setProjectGithub, uploadProjectDocument, documentUrl, resetDemo]
   );
 
   return <DepartmentContext.Provider value={value}>{children}</DepartmentContext.Provider>;
@@ -565,12 +588,13 @@ export function useDepartment() {
 }
 
 // The book of one offering plus its students and a writer bound to it.
+// status: where the latest edit of this book is (see bookStatus above).
 export function useBook(offering) {
-  const { bookFor, rosterFor, updateBook } = useDepartment();
+  const { bookFor, bookStatusFor, rosterFor, updateBook } = useDepartment();
   const book = bookFor(offering);
   const roster = rosterFor(offering);
   const update = useCallback((fn, by) => updateBook(offering, fn, by), [updateBook, offering]);
-  return { book, roster, update };
+  return { book, roster, update, status: bookStatusFor(offering) };
 }
 
 // Sign out and go back to the login screen (online: also ends the session).

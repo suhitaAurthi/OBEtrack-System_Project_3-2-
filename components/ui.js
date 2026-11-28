@@ -295,6 +295,20 @@ export function Input({ style, ...props }) {
   return <TextInput style={[s.input, style]} placeholderTextColor={C.faint} {...props} />;
 }
 
+// The rules of MarkInput, shared with the desktop marks grid:
+// cleanMarkText: what typing leaves in the box (comma → point, digits and
+//   points only); readMark: what a cleaned text means — empty is "not
+//   entered" (null, never 0), anything negative, not a number or above max
+//   is refused.
+export const cleanMarkText = (t) => t.replace(',', '.').replace(/[^0-9.]/g, '');
+export function readMark(clean, max) {
+  if (clean.trim() === '') return { ok: true, value: null };
+  const n = Number(clean);
+  if (Number.isFinite(n) && n >= 0 && (max == null || n <= max)) return { ok: true, value: n };
+  return { ok: false, value: null };
+}
+export const MARK_MAX_LENGTH = 6;
+
 // A small numeric box for a mark. Shows red while the value is over `max`.
 export function MarkInput({ value, onChange, max, width = 54, placeholder = '–', editable = true, style }) {
   const [text, setText] = useState(null); // text while the box is being edited
@@ -310,13 +324,12 @@ export function MarkInput({ value, onChange, max, width = 54, placeholder = '–
       placeholderTextColor={C.faint}
       keyboardType="decimal-pad"
       selectTextOnFocus
-      maxLength={6}
+      maxLength={MARK_MAX_LENGTH}
       onChangeText={(t) => {
-        const clean = t.replace(',', '.').replace(/[^0-9.]/g, '');
+        const clean = cleanMarkText(t);
         setText(clean);
-        if (clean.trim() === '') return onChange(null);
-        const n = Number(clean);
-        if (Number.isFinite(n) && n >= 0 && (max == null || n <= max)) onChange(n);
+        const m = readMark(clean, max);
+        if (m.ok) onChange(m.value);
         return undefined;
       }}
       onBlur={() => setText(null)}

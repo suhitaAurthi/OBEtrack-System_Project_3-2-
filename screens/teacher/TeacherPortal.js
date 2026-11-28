@@ -41,6 +41,12 @@ const desktopStackOptions = { ...stackOptions, headerShown: true, header: (props
 const TAB_TITLES = { Today: 'Today', Courses: 'My Courses', Profile: 'Profile' };
 const desktopTabsOptions = ({ route }) => ({ title: TAB_TITLES[getFocusedRouteNameFromRoute(route) || (route.params && route.params.screen) || 'Today'] });
 
+// Marks: the phone screen, or on the desktop the spreadsheet grid. Both take
+// the same params ({ offeringId, sheet, g, field }) and save the same way.
+function MarksEntryRoute(props) {
+  return useIsDesktop() ? <DesktopMarksScreen {...props} /> : <MarksEntryScreen {...props} />;
+}
+
 function TeacherTabs() {
   const { logout, fromAdmin } = useContext(TeacherContext);
   const desktop = useIsDesktop();
@@ -90,7 +96,7 @@ export default function TeacherPortal({ route, navigation }) {
         <Stack.Screen name="CourseHome" component={CourseHomeScreen} options={{ title: 'Course' }} />
         <Stack.Screen name="CourseProfile" component={CourseProfileScreen} options={{ title: 'Course profile' }} />
         <Stack.Screen name="Assessment" component={AssessmentScreen} options={{ title: 'Assessment' }} />
-        <Stack.Screen name="MarksEntry" component={MarksEntryScreen} options={{ title: 'Marks' }} />
+        <Stack.Screen name="MarksEntry" component={IS_WEB ? MarksEntryRoute : MarksEntryScreen} options={{ title: 'Marks' }} />
         <Stack.Screen name="Attainment" component={AttainmentScreen} options={{ title: 'Performance' }} />
         <Stack.Screen name="StudentOBE" component={StudentOBEScreen} options={{ title: 'Student' }} />
         <Stack.Screen name="ProjectMarking" component={ProjectMarkingScreen} options={{ title: 'Project supervision' }} />
