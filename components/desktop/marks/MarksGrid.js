@@ -12,6 +12,8 @@
 //   0-9 . ,       start typing a new mark   Delete/Backspace  clear the cell
 //   while editing: Enter / Tab / ↑ ↓ keep the mark and move, Esc cancels
 //   Ctrl/Cmd+S    save (onSave)
+//   Ctrl/Cmd+V    paste a block copied from Excel, starting at the selected
+//                 cell (onPaste decides what happens; see utils/marks/paste.js)
 // A typed mark follows MarkInput's rules (components/ui.js): empty = not
 // entered (never 0), no negatives, nothing above the column's maximum.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -36,8 +38,9 @@ export const fmtMark = (n) => (n == null ? '' : Number.isInteger(n) ? String(n) 
  * onCommit(roll, colId, value)                a cell's new value (null = cleared)
  * total:   { title, of(roll) → { text, warn } } or null
  * onSave(), onMessage(text|null)              Ctrl+S; validation messages
+ * onPaste({ r, c, text })                     pasted text and the selected cell
  */
-export default function MarksGrid({ columns, blocks, rows, valueOf, stateOf, onCommit, total, onSave, onMessage, emptyText }) {
+export default function MarksGrid({ columns, blocks, rows, valueOf, stateOf, onCommit, total, onSave, onMessage, onPaste, emptyText }) {
   const [active, setActive] = useState({ r: 0, c: 0 });
   const [edit, setEdit] = useState(null); // { text } while a cell is being edited
   const boxRef = useRef(null);
@@ -49,7 +52,7 @@ export default function MarksGrid({ columns, blocks, rows, valueOf, stateOf, onC
   const at = { r: Math.min(active.r, Math.max(0, nRows - 1)), c: Math.min(active.c, Math.max(0, nCols - 1)) };
 
   const latest = useRef({});
-  latest.current = { at, edit, rows, columns, valueOf, onCommit, onSave, onMessage };
+  latest.current = { at, edit, rows, columns, valueOf, onCommit, onSave, onMessage, onPaste };
 
   const focusGrid = () => {
     const el = boxRef.current;
@@ -163,6 +166,21 @@ export default function MarksGrid({ columns, blocks, rows, valueOf, stateOf, onC
     el.addEventListener('keydown', onKey);
     return () => el.removeEventListener('keydown', onKey);
   }, [commitEdit, cancelEdit, moveTo, tabMove, startEdit]);
+
+  // ── paste (while a cell is being edited, the box takes it as usual) ──
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el || !el.addEventListener) return undefined;
+    const onPasteEvt = (e) => {
+      const L = latest.current;
+      if (L.edit || !L.onPaste || !L.rows.length || !L.columns.length) return;
+      const text = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+      e.preventDefault();
+      L.onPaste({ r: L.at.r, c: L.at.c, text });
+    };
+    el.addEventListener('paste', onPasteEvt);
+    return () => el.removeEventListener('paste', onPasteEvt);
+  }, []);
 
   // ── mouse (one listener for every cell, via data-cell) ──────────────
   useEffect(() => {

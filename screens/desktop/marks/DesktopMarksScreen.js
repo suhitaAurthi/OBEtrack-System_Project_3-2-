@@ -16,6 +16,12 @@
 // useBook().update → DepartmentContext.updateBook, which sends only what
 // changed to the server (utils/bookSync.js). Nothing is calculated here
 // except the counted term-final total, which comes from utils/obe.js.
+//
+// Excel: "Download Excel" fills the department's CO-PO workbook
+// (utils/workbook.js exportWorkbook, as the phone does) and downloads it;
+// "Import Excel" reads one back and shows ImportPreview (utils/marks/
+// importPlan.js) before anything changes; Ctrl+V in the grid pastes a block
+// copied from Excel (utils/marks/paste.js).
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, TextInput, ScrollView, Pressable, StyleSheet, Platform } from 'react-native';
 import { TeacherContext, useAttendance } from '../../../context/AttendanceContext';
@@ -27,6 +33,11 @@ import { inGroup, shortGroup, summarizeOffering } from '../../../utils/attendanc
 import { QUESTIONS_TO_ANSWER, QUESTION_MARKS, sectionRow, sectionSheet } from '../../../utils/obe';
 import { SHEETS, groupCols, groupEntered, groupLabel, groupTotal, sheetOf } from '../../../utils/obeBook';
 import { describe } from '../../../utils/marks/describe';
+import { parseTable, planPaste } from '../../../utils/marks/paste';
+import { planImport } from '../../../utils/marks/importPlan';
+import { exportWorkbook, importWorkbook } from '../../../utils/workbook';
+import { pickXlsx, saveAndShare } from '../../../utils/files';
+import ImportPreview from '../../../components/desktop/marks/ImportPreview';
 import { C } from '../../../theme';
 
 const fmt = (n) => (Number.isInteger(n) ? String(n) : (Math.round(n * 100) / 100).toString());
@@ -154,7 +165,9 @@ function CourseItem({ o, students, active, onPress }) {
 }
 
 // ─── One sheet of one course ──────────────────────────────────────────────
-function SheetEditor({ offering, params, teacherId, onSetup }) {
+const PASTE_CONFIRM_OVER = 40; // cells; a bigger paste asks first
+
+function SheetEditor({ offering, params, teacherId, onSetup, onDirty, pendingRef }) {
   const { book, roster, update, status } = useBook(offering);
   const { online } = useDepartment();
   const { sessionsFor } = useAttendance();
@@ -171,6 +184,7 @@ function SheetEditor({ offering, params, teacherId, onSetup }) {
   const [group, setGroup] = useState('ALL');
   const [query, setQuery] = useState('');
   const [showBarred, setShowBarred] = useState(false);
+  const [pasteAsk, setPasteAsk] = useState(null); // a big paste waiting for OK
   const sent = useRef(null); // the changes handed to the book, until the save is confirmed
 
   // ── values ─────────────────────────────────────────────────────────
@@ -240,6 +254,10 @@ function SheetEditor({ offering, params, teacherId, onSetup }) {
 
   // A browser refresh or tab close doesn't leave the screen: ask first.
   const dirty = Object.keys(changes).length;
+  useEffect(() => { if (onDirty) onDirty(dirty); }, [dirty, onDirty]);
+  // For the Excel download: the book with the marks typed but not saved yet.
+  if (pendingRef) pendingRef.current = (b) => (Object.keys(latest.current.changes).length ? latest.current.d.write(b, latest.current.changes) : b);
+  useEffect(() => () => { if (pendingRef) pendingRef.current = null; if (onDirty) onDirty(0); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined' || !dirty) return undefined;
     const warn = (e) => {
@@ -269,6 +287,44 @@ function SheetEditor({ offering, params, teacherId, onSetup }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [roster, group, showBarred, q, stats]
   );
+
+  // ── paste from Excel ───────────────────────────────────────────────
+  const applyCells = useCallback((cells) => {
+    setChanges((prev) => {
+      const next = { ...prev };
+      cells.forEach(({ roll, id, value }) => {
+        const stored = d.read(book, roll)[id] ?? null;
+        const row = { ...(next[roll] || {}) };
+        if (value === stored) delete row[id];
+        else row[id] = value;
+        if (Object.keys(row).length) next[roll] = row;
+        else delete next[roll];
+      });
+      return next;
+    });
+    setSavedCells({});
+  }, [d, book]);
+
+  const onPaste = useCallback(({ r, c, text }) => {
+    setPasteAsk(null);
+    const table = parseTable(text);
+    if (!table.length) return;
+    const p = planPaste({ table, startRow: r, startCol: c, rows, columns, valueOf });
+    const where = `${rows[r].label} · ${columns[c].label}`;
+    const hint = p.looksLikeRolls ? ' It looks like the roll or name column was copied too: copy only the marks.' : '';
+    if (p.overflow) {
+      setMessage(`The copied block is ${p.overflow.rows} row${p.overflow.rows === 1 ? '' : 's'} × ${p.overflow.cols} column${p.overflow.cols === 1 ? '' : 's'}, but from ${where} there is room for ${p.overflow.fitRows} × ${p.overflow.fitCols}. Nothing was pasted.${hint}`);
+      return;
+    }
+    if (p.errors.length) {
+      const list = p.errors.slice(0, 6).map((x) => `${x.who} · ${x.column}: "${x.text}" ${x.reason}`).join('\n');
+      setMessage(`${p.errors.length} pasted cell${p.errors.length === 1 ? '' : 's'} can't be used, so nothing was pasted:\n${list}${p.errors.length > 6 ? `\n… and ${p.errors.length - 6} more` : ''}${hint}`);
+      return;
+    }
+    setMessage(null);
+    if (p.cells.length > PASTE_CONFIRM_OVER) setPasteAsk({ cells: p.cells, rows: table.length, cols: table[0].length, where, replaced: p.replaced });
+    else applyCells(p.cells);
+  }, [rows, columns, valueOf, applyCells]);
 
   // ── totals ─────────────────────────────────────────────────────────
   const secSheet = useMemo(() => (d.isSec ? sectionSheet(sheetOf(book, params.sheet)) : null), [d.isSec, book, params.sheet]);
@@ -360,6 +416,16 @@ function SheetEditor({ offering, params, teacherId, onSetup }) {
         </Notice>
       ) : null}
       {message ? <Notice kind="warn" style={{ marginBottom: 8 }}>{message}</Notice> : null}
+      {pasteAsk ? (
+        <View style={s.ask}>
+          <Text style={s.askText}>
+            Paste {pasteAsk.cells.length} values ({pasteAsk.rows} rows × {pasteAsk.cols} columns) starting at {pasteAsk.where}?
+            {pasteAsk.replaced ? ` ${pasteAsk.replaced} existing mark${pasteAsk.replaced === 1 ? '' : 's'} will change.` : ''} They stay unsaved until you press Save marks.
+          </Text>
+          <Button small kind="secondary" title="Cancel" onPress={() => setPasteAsk(null)} style={s.tbBtn} />
+          <Button small title="Paste" onPress={() => { applyCells(pasteAsk.cells); setPasteAsk(null); }} style={s.tbBtn} />
+        </View>
+      ) : null}
       <MarksGrid
         columns={columns}
         blocks={blocks}
@@ -370,10 +436,11 @@ function SheetEditor({ offering, params, teacherId, onSetup }) {
         total={total}
         onSave={commit}
         onMessage={setMessage}
+        onPaste={onPaste}
         emptyText={q ? `No student matches "${query.trim()}".` : 'No students in this group.'}
       />
       <Text style={s.keys}>
-        Type a mark to fill the selected cell · Enter / Tab keep it and move · arrows move · Esc cancels · Delete clears · double-click or F2 edits · Ctrl+S saves
+        Type a mark to fill the selected cell · Enter / Tab keep it and move · arrows move · Esc cancels · Delete clears · double-click or F2 edits · Ctrl+V pastes from Excel · Ctrl+S saves
       </Text>
     </View>
   );
@@ -381,10 +448,20 @@ function SheetEditor({ offering, params, teacherId, onSetup }) {
 
 export default function DesktopMarksScreen({ route, navigation }) {
   const { myOfferings, pastOfferings, teacher } = useContext(TeacherContext);
-  const { bookFor, rosterFor, ready } = useDepartment();
+  const { bookFor, rosterFor, ready, updateBook } = useDepartment();
   const params = route.params || {};
   const all = [...myOfferings, ...pastOfferings];
   const selected = all.find((o) => o.id === params.offeringId) || all[0];
+
+  // ── Excel ──────────────────────────────────────────────────────────
+  const [dirty, setDirty] = useState(0); // unsaved marks in the open sheet
+  const pendingRef = useRef(null);
+  const [excel, setExcel] = useState(null); // { kind, text }
+  const [busy, setBusy] = useState('');
+  const [importing, setImporting] = useState(null); // { name, data } while previewing
+  const [keepWhereEmpty, setKeepWhereEmpty] = useState(false);
+  const [useFileCopo, setUseFileCopo] = useState(false);
+  useEffect(() => { setImporting(null); setExcel(null); }, [selected && selected.id]);
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: 'Marks Entry' });
@@ -397,6 +474,11 @@ export default function DesktopMarksScreen({ route, navigation }) {
   const wanted = params.sheet ? keyOf(params) : null;
   const target = (wanted && targets.find((x) => x.ready && keyOf(x.params) === wanted)) || ready_[0] || null;
   const sheetParams = useMemo(() => (target ? { sheet: target.params.sheet, g: target.params.g, field: target.params.field } : null), [target && keyOf(target.params)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const part = selected && selected.type === 'theory' ? 'theory' : 'lab';
+  const plan = useMemo(
+    () => (importing && selected ? planImport({ book, data: importing.data, roster, part, keepWhereEmpty, useFileCopo }) : null),
+    [importing, book, roster, part, keepWhereEmpty, useFileCopo, selected]
+  );
 
   if (!ready) {
     return (
@@ -412,6 +494,55 @@ export default function DesktopMarksScreen({ route, navigation }) {
       </View>
     );
   }
+
+  // Download: the course's whole book in the department workbook, with any
+  // marks typed in the open sheet but not saved yet.
+  const doExport = async () => {
+    setExcel(null);
+    setBusy('export');
+    try {
+      await new Promise((r) => setTimeout(r, 30)); // let the button show "working"
+      const b = pendingRef.current ? pendingRef.current(book) : book;
+      const bytes = exportWorkbook({ book: b, roster, heading: `${selected.code}: ${b.title} (${selected.batchId}, ${selected.session})` });
+      const res = await saveAndShare(bytes, `CO-PO_Attainment_${selected.code}_${selected.batchId}.xlsx`);
+      setExcel({ kind: 'ok', text: `${res.message} It is the department workbook with this course filled in (all ${roster.length} students${dirty ? ', including your unsaved marks' : ''}); its own formulas calculate the results when it is opened.` });
+    } catch (e) {
+      setExcel({ kind: 'error', text: `Couldn't create the workbook: ${e.message || e}` });
+    }
+    setBusy('');
+  };
+
+  const doImport = async () => {
+    setExcel(null);
+    if (dirty) {
+      setExcel({ kind: 'warn', text: `Save or undo the ${dirty} unsaved change${dirty === 1 ? '' : 's'} in this sheet before importing a workbook.` });
+      return;
+    }
+    setBusy('import');
+    try {
+      const file = await pickXlsx();
+      if (file) {
+        const data = importWorkbook(file.bytes);
+        setKeepWhereEmpty(false);
+        setUseFileCopo(false);
+        setImporting({ name: file.name, data });
+      }
+    } catch (e) {
+      setExcel({ kind: 'error', text: `Couldn't read that file: ${e.message || e}` });
+    }
+    setBusy('');
+  };
+
+  const applyImport = () => {
+    const p = plan;
+    const n = p.counts.added + p.counts.changed + p.counts.cleared;
+    updateBook(selected, (b) => p.apply(b), teacher && teacher.id);
+    setImporting(null);
+    setExcel({
+      kind: 'ok',
+      text: `Imported ${importing.name}: ${n} mark${n === 1 ? '' : 's'} changed${p.setupChanges.length ? ', sheet setup updated' : ''}${p.takeCopo ? ', CO-PO map updated' : ''}. Nothing is published to students until you publish it.`,
+    });
+  };
 
   const pickCourse = (o) => navigation.setParams({ offeringId: o.id, sheet: undefined, g: undefined, field: undefined });
   const pickSheet = (x) => navigation.setParams({ offeringId: selected.id, sheet: x.params.sheet, g: x.params.g, field: x.params.field });
@@ -441,11 +572,29 @@ export default function DesktopMarksScreen({ route, navigation }) {
             </View>
             <Text style={s.meta}>{selected.title} · {courseLine(selected)} · {roster.length} students</Text>
           </View>
+          <Button small kind="secondary" title="Download Excel" loading={busy === 'export'} disabled={Boolean(busy) || Boolean(importing)} onPress={doExport} style={s.headBtn} />
+          <Button small kind="secondary" title="Import Excel" loading={busy === 'import'} disabled={Boolean(busy) || Boolean(importing)} onPress={doImport} style={s.headBtn} />
           {target ? <Button small kind="secondary" title="Set up this sheet" onPress={() => go('Assessment', target.setup)} style={s.headBtn} /> : null}
           <Button small kind="secondary" title="Course page" onPress={() => go('CourseHome')} style={s.headBtn} />
           <Button small kind="secondary" title="Attainment" onPress={() => go('Attainment')} style={s.headBtn} />
         </View>
 
+        {excel ? <Notice kind={excel.kind} style={{ marginBottom: 10 }}>{excel.text}</Notice> : null}
+
+        {importing && plan ? (
+          <ImportPreview
+            fileName={importing.name}
+            plan={plan}
+            course={`${selected.code} (${selected.batchId})`}
+            keepWhereEmpty={keepWhereEmpty}
+            onKeepWhereEmpty={setKeepWhereEmpty}
+            useFileCopo={useFileCopo}
+            onUseFileCopo={setUseFileCopo}
+            onCancel={() => { setImporting(null); setExcel({ kind: 'info', text: 'Import cancelled. Nothing was changed.' }); }}
+            onApply={applyImport}
+          />
+        ) : (
+        <>
         <View style={s.tabs}>
           {ready_.map((x) => {
             const on = target && keyOf(x.params) === keyOf(target.params);
@@ -470,6 +619,8 @@ export default function DesktopMarksScreen({ route, navigation }) {
             params={sheetParams}
             teacherId={teacher && teacher.id}
             onSetup={() => go('Assessment', target.setup)}
+            onDirty={setDirty}
+            pendingRef={pendingRef}
           />
         ) : (
           <View style={s.pad}>
@@ -477,6 +628,8 @@ export default function DesktopMarksScreen({ route, navigation }) {
               {targets.length ? 'No marks-entry sheet of this course is set up yet.' : `This course has no ${selected.type === 'theory' ? 'theory' : 'sessional'} part in the curriculum.`}
             </Notice>
           </View>
+        )}
+        </>
         )}
       </View>
     </View>
@@ -521,4 +674,6 @@ const s = StyleSheet.create({
   subbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, minHeight: 28 },
   subText: { fontSize: 12, color: C.muted },
   keys: { fontSize: 11, color: C.faint, marginTop: 6 },
+  ask: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.amberFaint, borderWidth: 1, borderColor: C.amberSoft, borderRadius: 10, padding: 10, marginBottom: 8 },
+  askText: { flex: 1, fontSize: 13, color: C.ink },
 });

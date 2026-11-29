@@ -136,8 +136,12 @@ export function exportWorkbook({ book, roster, heading }) {
 
 const REQUIRED = ['CT', 'Attn_Assign', 'SectionA', 'SectionB', 'LabActivity', 'COPOMap'];
 
-// importWorkbook(bytes) → { heading, threshold, copo, theory, lab, rolls, counts }
+// importWorkbook(bytes) → { heading, threshold, copo, theory, lab, rolls, counts, issues, duplicates }
 // theory / lab are null when the workbook has nothing on those sheets.
+// issues: cells that can't be read as intended (they come through as empty):
+//   { sheet, cell, roll, index, value, kind }  kind: 'text' (a mark that isn't a
+//   number), 'negative' (a mark below 0), 'copo' (a COPOMap cell other than 1 or empty)
+// duplicates: rolls that appear on more than one row (the last row's marks are the ones read).
 export function importWorkbook(bytes) {
   const wb = readWorkbook(bytes);
   const missing = REQUIRED.filter((n) => !wb.sheetNames.includes(n));
@@ -156,8 +160,15 @@ export function importWorkbook(bytes) {
   const n = (v) => (typeof v === 'number' ? v : null);
   const flag = (v) => v === 1 || v === true || v === '1';
 
+  const issues = [];
   const copo = grid(CO_COUNT, PO_COUNT);
-  for (let co = 0; co < CO_COUNT; co += 1) PO_COLS.forEach((col, po) => { copo[co][po] = n(cm[`${col}${3 + co}`]) ? 1 : 0; });
+  for (let co = 0; co < CO_COUNT; co += 1) {
+    PO_COLS.forEach((col, po) => {
+      const v = cm[`${col}${3 + co}`];
+      copo[co][po] = n(v) ? 1 : 0;
+      if (v != null && v !== '' && v !== 1 && v !== 0) issues.push({ sheet: 'COPOMap', cell: `${col}${3 + co}`, roll: null, value: v, kind: 'copo' });
+    });
+  }
 
   const rolls = [];
   for (let i = 0; i < MAX_STUDENTS; i += 1) {
@@ -203,11 +214,30 @@ export function importWorkbook(bytes) {
     const row = cols.map((col) => n(cells[`${col}${r}`]));
     return row.some((v) => v != null) ? row : null;
   };
+  // Marks that aren't numbers (or are negative) are reported, not guessed at.
+  // index: position in `cols` (which mark of the row it is).
+  const check = (sheetName, cells, cols, r, roll) => {
+    cols.forEach((col, index) => {
+      const v = cells[`${col}${r}`];
+      if (v == null || v === '') return;
+      if (typeof v !== 'number') issues.push({ sheet: sheetName, cell: `${col}${r}`, roll, index, value: v, kind: 'text' });
+      else if (v < 0) issues.push({ sheet: sheetName, cell: `${col}${r}`, roll, index, value: v, kind: 'negative' });
+    });
+  };
+  const seen = {};
+  const duplicates = [];
   rolls.forEach((roll, i) => {
     if (!roll) return;
+    if (seen[roll] && !duplicates.includes(roll)) duplicates.push(roll);
+    seen[roll] = true;
     counts.students += 1;
     const r = FIRST_ROW + i;
     const rs = SEC_FIRST_ROW + i;
+    check('CT', ct, CT_COLS, r, roll);
+    check('Attn_Assign', aa, ['B', ...ASG_COLS], r, roll);
+    check('SectionA', sa, SEC_COLS, rs, roll);
+    check('SectionB', sb, SEC_COLS, rs, roll);
+    check('LabActivity', la, ['B', 'C', 'D', ...LAB_COLS, 'T'], r, roll);
     const c = rowOf(ct, CT_COLS, r);
     if (c) { theory.ct.marks[roll] = c; counts.ct += 1; }
     const a = rowOf(aa, ASG_COLS, r);
@@ -233,5 +263,7 @@ export function importWorkbook(bytes) {
     lab: hasLab ? lab : null,
     rolls: rolls.filter(Boolean),
     counts,
+    issues,
+    duplicates,
   };
 }

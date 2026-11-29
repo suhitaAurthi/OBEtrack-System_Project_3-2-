@@ -20,6 +20,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { setStatusBarStyle } from 'expo-status-bar';
 import Icon from './Icon';
 import { C, RADIUS, SPACE, FONT, typeColors } from '../theme';
+import { MARK_MAX_LENGTH, cleanMarkText, readMark } from '../utils/marks/markRules';
 
 export { C, RADIUS, SPACE, FONT };
 
@@ -295,19 +296,9 @@ export function Input({ style, ...props }) {
   return <TextInput style={[s.input, style]} placeholderTextColor={C.faint} {...props} />;
 }
 
-// The rules of MarkInput, shared with the desktop marks grid:
-// cleanMarkText: what typing leaves in the box (comma → point, digits and
-//   points only); readMark: what a cleaned text means — empty is "not
-//   entered" (null, never 0), anything negative, not a number or above max
-//   is refused.
-export const cleanMarkText = (t) => t.replace(',', '.').replace(/[^0-9.]/g, '');
-export function readMark(clean, max) {
-  if (clean.trim() === '') return { ok: true, value: null };
-  const n = Number(clean);
-  if (Number.isFinite(n) && n >= 0 && (max == null || n <= max)) return { ok: true, value: n };
-  return { ok: false, value: null };
-}
-export const MARK_MAX_LENGTH = 6;
+// The rules of MarkInput (utils/marks/markRules.js), also used by the
+// desktop marks grid and paste.
+export { MARK_MAX_LENGTH, cleanMarkText, readMark };
 
 // A small numeric box for a mark. Shows red while the value is over `max`.
 export function MarkInput({ value, onChange, max, width = 54, placeholder = '–', editable = true, style }) {
