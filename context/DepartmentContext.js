@@ -208,9 +208,23 @@ export function DepartmentProvider({ children }) {
   const serverBooks = useRef({}); // id → book as the server last confirmed it
 
   const applyBootstrap = useCallback((data) => {
+    // A book with changes the server hasn't confirmed yet (a save waiting or
+    // retrying) keeps the local copy and its base, so a reload during an
+    // outage doesn't drop the teacher's marks; its save goes on as before.
+    const local = stateRef.current.books;
+    const unsaved = Object.keys(local).filter((id) => {
+      const base = serverBooks.current[id];
+      return base && base !== local[id] && diffBook(base, local[id]).length > 0;
+    });
     const books = {};
-    Object.keys(data.books || {}).forEach((id) => { books[id] = data.books[id]; });
-    serverBooks.current = { ...books };
+    const bases = {};
+    Object.keys(data.books || {}).forEach((id) => { books[id] = data.books[id]; bases[id] = data.books[id]; });
+    unsaved.forEach((id) => {
+      if (!books[id]) return; // no longer this login's course
+      books[id] = local[id];
+      bases[id] = serverBooks.current[id];
+    });
+    serverBooks.current = bases;
     DEFAULT_BOOKS.clear();
     dispatch({
       type: 'HYDRATE',
@@ -244,6 +258,7 @@ export function DepartmentProvider({ children }) {
 
   const logout = useCallback(async () => {
     if (!API.ONLINE) return;
+    Object.keys(bookTimers.current).forEach((id) => clearTimeout(bookTimers.current[id])); // eslint-disable-line no-use-before-define
     await API.logout(currentPushToken());
     setSession(null);
     serverBooks.current = {};
@@ -266,7 +281,10 @@ export function DepartmentProvider({ children }) {
             if (alive) setSession({ user: me.user });
             if (me.user.role === 'student') registerForPush();
           } catch (e) {
-            await API.logout();
+            // Only a refused token ends the session. No connection or a server
+            // problem keeps it: the next start signs in again by itself.
+            if (e.status === 401) await API.logout();
+            else if (alive) setSyncError(e.message || "Can't reach the server.");
           }
         }
         if (alive) setReady(true);
@@ -322,15 +340,22 @@ export function DepartmentProvider({ children }) {
   }, []);
 
   // ── book sync (online): send what changed, a moment after the last edit ──
+  // One save per book at a time: a second save waits for the first, so two
+  // requests for the same marks can never reach the server out of order.
+  // A save that can't get through (no connection, server error, too many
+  // requests) is kept and tried again; only a refusal (403 / 422 …) gives
+  // the server's copy back.
   const bookTimers = useRef({});
-  const flushBook = useCallback(async (id) => {
+  const flushRef = useRef(null); // flushBook, for the retry timer inside sendBook
+  const bookQueue = useRef({}); // id → the save running (or queued) for that book
+  const sendBook = useCallback(async (id, opts = {}) => {
     const current = stateRef.current.books[id];
     if (!current) return;
     const base = serverBooks.current[id];
     try {
       if (!base) {
         markBook(id, 'saving');
-        await call(() => API.api('PUT', `/books/${encodeURIComponent(id)}`, { book: bookForServer(current) }));
+        await call(() => API.api('PUT', `/books/${encodeURIComponent(id)}`, { book: bookForServer(current) }, opts));
         serverBooks.current[id] = current;
         if (stateRef.current.books[id] === current) markBook(id, 'saved');
         return;
@@ -341,19 +366,22 @@ export function DepartmentProvider({ children }) {
         return;
       }
       markBook(id, 'saving');
-      await call(() => API.api('PATCH', `/books/${encodeURIComponent(id)}`, { sets }));
-      // What was sent is now the server's copy; edits made meanwhile have
-      // their own timer and are diffed against it.
+      await call(() => API.api('PATCH', `/books/${encodeURIComponent(id)}`, { sets }, opts));
+      // What was sent is now the server's copy; edits made meanwhile are
+      // diffed against it by the next save in the queue.
       serverBooks.current[id] = current;
       if (stateRef.current.books[id] === current) markBook(id, 'saved');
     } catch (e) {
-      if (e.status === 0) {
-        // offline for a moment: try again shortly, nothing is lost meanwhile
+      if (API.isRetryable(e)) {
+        // offline for a moment, or the server had a problem: nothing is lost,
+        // the same changes are sent again shortly (sending them twice is harmless)
         markBook(id, 'retrying', e.message);
-        bookTimers.current[id] = setTimeout(() => flushBook(id), 5000);
+        clearTimeout(bookTimers.current[id]);
+        bookTimers.current[id] = setTimeout(() => flushRef.current(id), 5000);
         return;
       }
       markBook(id, 'failed', e.message || 'The server refused the change.');
+      if (e.status === 401) return; // signed out: keep the local copy (the screen shows the marks in red)
       // refused (permissions, validation): show the server's copy again
       try {
         const res = await API.api('GET', `/books/${encodeURIComponent(id)}`);
@@ -364,6 +392,15 @@ export function DepartmentProvider({ children }) {
       }
     }
   }, [call, markBook]);
+
+  const flushBook = useCallback((id, opts) => {
+    const prev = bookQueue.current[id] || Promise.resolve();
+    const run = prev.then(() => sendBook(id, opts));
+    bookQueue.current[id] = run;
+    run.then(() => { if (bookQueue.current[id] === run) delete bookQueue.current[id]; });
+    return run;
+  }, [sendBook]);
+  flushRef.current = flushBook;
 
   const updateBook = useCallback((offering, fn, by) => {
     const id = bookIdFor(offering);
@@ -377,24 +414,58 @@ export function DepartmentProvider({ children }) {
     bookTimers.current[id] = setTimeout(() => flushBook(id), 700);
   }, [flushBook, markBook]);
 
+  // Books with changes the server hasn't confirmed (online), or not yet
+  // written to this device (offline).
+  const unsavedBookIds = useCallback(() => {
+    const { books } = stateRef.current;
+    return Object.keys(books).filter((id) => {
+      if (!API.ONLINE) return savedBooks.current[id] !== books[id];
+      const base = serverBooks.current[id];
+      return !base || (base !== books[id] && diffBook(base, books[id]).length > 0);
+    });
+  }, []);
+
+  // Screens that hold typed marks of their own (the desktop grid) register a
+  // function that hands them to the book; flushBooks calls them first.
+  const editors = useRef(new Set());
+  const registerEditor = useCallback((commitFn) => {
+    editors.current.add(commitFn);
+    return () => editors.current.delete(commitFn);
+  }, []);
+
+  // Save everything now (before signing out): → ids still not saved.
+  const flushBooks = useCallback(async (timeoutMs = 10000) => {
+    let handed = false;
+    editors.current.forEach((fn) => { if (fn()) handed = true; });
+    if (handed) await new Promise((r) => setTimeout(r, 50)); // let the store take the handed-over marks
+    if (!API.ONLINE) {
+      persistOffline();
+      return [];
+    }
+    const ids = unsavedBookIds();
+    if (!ids.length) return [];
+    ids.forEach((id) => clearTimeout(bookTimers.current[id]));
+    await Promise.race([
+      Promise.all(ids.map((id) => flushBook(id).catch(() => {}))),
+      new Promise((r) => setTimeout(r, timeoutMs)),
+    ]);
+    // a save that failed set a retry timer: signing out stops it
+    return unsavedBookIds();
+  }, [flushBook, persistOffline, unsavedBookIds]);
+
   // ── web only: a browser tab can be refreshed or closed while a save is
-  // still waiting (the short delays above). Save at once when the tab is
-  // hidden or left; online, also ask the browser to confirm leaving while
-  // the server hasn't got the change yet. Phones never run this.
+  // still waiting (the short delays above). Send it at once when the tab is
+  // hidden or left, with keepalive so the browser finishes the request after
+  // the page is gone; online, also ask the browser to confirm leaving while
+  // the server hasn't confirmed the change. (Leaving can't wait for an
+  // answer, so the prompt is what protects a save that then fails.)
+  // Phones never run this.
   useEffect(() => {
     // (not before the saved data has loaded, or the demo seed would be saved over it)
     if (Platform.OS !== 'web' || typeof window === 'undefined' || !ready) return undefined;
     const sent = new Map(); // book id → the copy sent from here
-    const pendingIds = () => {
-      const { books } = stateRef.current;
-      return Object.keys(books).filter((id) => {
-        if (!API.ONLINE) return savedBooks.current[id] !== books[id];
-        const base = serverBooks.current[id];
-        return !base || (base !== books[id] && diffBook(base, books[id]).length > 0);
-      });
-    };
     const flushNow = () => {
-      const ids = pendingIds();
+      const ids = unsavedBookIds();
       if (!ids.length) return false;
       if (!API.ONLINE) {
         persistOffline(); // browser storage is written at once
@@ -405,7 +476,7 @@ export function DepartmentProvider({ children }) {
         if (sent.get(id) === books[id]) return; // this exact copy is already on its way
         sent.set(id, books[id]);
         clearTimeout(bookTimers.current[id]);
-        flushBook(id);
+        flushBook(id, { keepalive: true });
       });
       return true;
     };
@@ -415,16 +486,18 @@ export function DepartmentProvider({ children }) {
         e.returnValue = ''; // older browsers need this to show the prompt
       }
     };
-    const onVisibility = () => {
+    const onHide = () => {
       if (document.visibilityState === 'hidden') flushNow();
     };
     window.addEventListener('beforeunload', onBeforeUnload);
-    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flushNow);
+    document.addEventListener('visibilitychange', onHide);
     return () => {
       window.removeEventListener('beforeunload', onBeforeUnload);
-      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flushNow);
+      document.removeEventListener('visibilitychange', onHide);
     };
-  }, [ready, flushBook, persistOffline]);
+  }, [ready, flushBook, persistOffline, unsavedBookIds]);
 
   // ── head ──────────────────────────────────────────────────────────────
   const addTeacher = useCallback(async ({ name, email, phone, designation }) => {
@@ -556,6 +629,7 @@ export function DepartmentProvider({ children }) {
       liveOfferings: state.offerings.filter(isLive),
       bookFor: (offering) => state.books[bookIdFor(offering)] || defaultBook(offering),
       bookStatusFor: (offering) => bookStatus[bookIdFor(offering)] || null,
+      bookStatus, // id → { state, message, at } of every book edited in this session
       rosterFor: (offering) => bookRoster(state.offerings, offering),
       login,
       logout,
@@ -568,6 +642,8 @@ export function DepartmentProvider({ children }) {
       deleteOffering,
       reviewOffering,
       updateBook,
+      flushBooks,
+      registerEditor,
       submitFeedback,
       setProjectMarks,
       setProjectGithub,
@@ -575,7 +651,7 @@ export function DepartmentProvider({ children }) {
       documentUrl,
       resetDemo,
     }),
-    [state, bookStatus, ready, session, syncError, syncing, attendanceFeed, login, logout, reload, call, addTeacher, removeTeacher, setCoordinator, saveOffering, deleteOffering, reviewOffering, updateBook, submitFeedback, setProjectMarks, setProjectGithub, uploadProjectDocument, documentUrl, resetDemo]
+    [state, bookStatus, ready, session, syncError, syncing, attendanceFeed, login, logout, reload, call, addTeacher, removeTeacher, setCoordinator, saveOffering, deleteOffering, reviewOffering, updateBook, flushBooks, registerEditor, submitFeedback, setProjectMarks, setProjectGithub, uploadProjectDocument, documentUrl, resetDemo]
   );
 
   return <DepartmentContext.Provider value={value}>{children}</DepartmentContext.Provider>;
@@ -598,10 +674,18 @@ export function useBook(offering) {
 }
 
 // Sign out and go back to the login screen (online: also ends the session).
+// Unsaved marks are sent first; on the web, if some still can't be saved
+// (no connection), the teacher is asked before they are dropped.
 export function useSignOut(navigation) {
-  const { logout } = useDepartment();
+  const { logout, flushBooks } = useDepartment();
   return useCallback(async () => {
+    const left = await flushBooks();
+    if (left.length && Platform.OS === 'web' && typeof window !== 'undefined' && window.confirm) {
+      const n = left.length;
+      const ok = window.confirm(`${n} course${n === 1 ? ' has' : 's have'} marks the server hasn't saved yet (no connection). If you log out now they are lost. Log out anyway?`);
+      if (!ok) return;
+    }
     await logout();
     navigation.replace('Login');
-  }, [logout, navigation]);
+  }, [logout, flushBooks, navigation]);
 }

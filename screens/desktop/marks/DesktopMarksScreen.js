@@ -169,7 +169,7 @@ const PASTE_CONFIRM_OVER = 40; // cells; a bigger paste asks first
 
 function SheetEditor({ offering, params, teacherId, onSetup, onDirty, pendingRef }) {
   const { book, roster, update, status } = useBook(offering);
-  const { online } = useDepartment();
+  const { online, registerEditor } = useDepartment();
   const { sessionsFor } = useAttendance();
   const d = useMemo(() => describe(book, params), [book, params]);
 
@@ -228,6 +228,8 @@ function SheetEditor({ offering, params, teacherId, onSetup, onDirty, pendingRef
     return true;
   }, []);
   useEffect(() => () => { commit(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Signing out hands the typed marks to the book first (useSignOut).
+  useEffect(() => registerEditor(commit), [registerEditor, commit]);
 
   // When the book's save finishes: mark the cells saved, or give a refused
   // save back to the grid (red) so nothing is dropped silently.
@@ -366,7 +368,7 @@ function SheetEditor({ offering, params, teacherId, onSetup, onDirty, pendingRef
   } else if (status && (status.state === 'pending' || status.state === 'saving')) {
     statusText = 'Saving…';
   } else if (status && status.state === 'retrying') {
-    statusText = "Can't reach the server · trying again";
+    statusText = `${/^Can't reach/.test(status.message || '') ? "Can't reach the server" : 'Server problem'} · trying again`;
     statusColor = C.amber;
   } else if (status && status.state === 'saved') {
     statusText = `${online ? 'All changes saved' : 'Saved on this device'} · ${timeOf(status.at)}`;
@@ -412,7 +414,9 @@ function SheetEditor({ offering, params, teacherId, onSetup, onDirty, pendingRef
       ) : null}
       {failure ? (
         <Notice kind="error" style={{ marginBottom: 8 }}>
-          {`The server didn't take the last save: ${failure} Your marks are kept in red; check them and press Save marks again.`}
+          {/session has ended/.test(failure)
+            ? `The server didn't take the last save: ${failure} Your marks are kept in red here until you leave this page: use Download Excel to keep a copy before logging in again.`
+            : `The server didn't take the last save: ${failure} Your marks are kept in red; check them and press Save marks again.`}
         </Notice>
       ) : null}
       {message ? <Notice kind="warn" style={{ marginBottom: 8 }}>{message}</Notice> : null}
@@ -564,7 +568,7 @@ export default function DesktopMarksScreen({ route, navigation }) {
 
       <View style={s.main}>
         <View style={s.head}>
-          <View style={{ flex: 1 }}>
+          <View style={s.headInfo}>
             <View style={s.courseTop}>
               <Text style={s.headCode}>{selected.code}</Text>
               <TypeBadge type={selected.type} />
@@ -652,10 +656,12 @@ const s = StyleSheet.create({
   courseTitle: { fontSize: 13, color: C.text, marginTop: 4 },
   meta: { fontSize: 12, color: C.muted, marginTop: 4 },
   main: { flex: 1, padding: 20, paddingBottom: 12, minWidth: 0 },
-  head: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
+  // The buttons wrap under the course name when the window is narrow (1024 px).
+  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 },
+  headInfo: { flexGrow: 1, flexShrink: 1, flexBasis: 280, minWidth: 240, marginBottom: 4 },
   headCode: { fontSize: 20, fontWeight: '800', color: C.ink },
   archived: { fontSize: 12, color: C.amber, fontWeight: '700' },
-  headBtn: { marginLeft: 8 },
+  headBtn: { marginLeft: 8, marginBottom: 4 },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
   tab: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: C.line, backgroundColor: C.card },
   tabOn: { borderColor: C.blue, backgroundColor: C.blueFaint },
@@ -666,7 +672,7 @@ const s = StyleSheet.create({
   tabSetup: { borderStyle: 'dashed', backgroundColor: 'transparent' },
   tabSetupText: { fontSize: 12, color: C.muted, fontWeight: '600' },
   editor: { flex: 1, minHeight: 0 },
-  toolbar: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
+  toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', rowGap: 6, marginBottom: 6 },
   chips: { flexDirection: 'row', alignItems: 'center' },
   search: { height: 34, width: 200, borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingHorizontal: 10, backgroundColor: C.card, color: C.ink, fontSize: 13, marginLeft: 6 },
   status: { fontSize: 13, fontWeight: '700', marginLeft: 12, flexShrink: 1, textAlign: 'right' },

@@ -4,11 +4,13 @@
 // sets itself, e.g. "CT 1") and knows whether there is a page to go back to.
 //
 // Left: Back (when there is a page under this one) and the page title.
-// Right: the academic session of the teacher's courses, the teacher's name,
-// and a menu with Profile and Log out.
+// Right: where the latest marks are (saving / saved / not saved), the
+// academic session of the teacher's courses, the teacher's name, and a menu
+// with Profile and Log out.
 import React, { useContext, useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { TeacherContext } from '../../context/AttendanceContext';
+import { useDepartment } from '../../context/DepartmentContext';
 import { openSection } from './Sidebar';
 import Icon from '../Icon';
 import { C } from '../../theme';
@@ -29,6 +31,35 @@ function sessionOf(offerings) {
   const count = {};
   (offerings || []).forEach((o) => { if (o.session) count[o.session] = (count[o.session] || 0) + 1; });
   return Object.keys(count).sort((a, b) => count[b] - count[a])[0] || null;
+}
+
+// One line for every course book edited in this session, worst state first,
+// so a save still running after the teacher left the marks page is visible.
+function SaveState() {
+  const { bookStatus, online } = useDepartment();
+  const states = Object.values(bookStatus || {}).map((x) => x.state);
+  if (!states.length) return null;
+  let text;
+  let color;
+  if (states.includes('failed')) {
+    text = 'Some marks not saved';
+    color = C.red;
+  } else if (states.includes('retrying')) {
+    text = 'Not saved yet · retrying';
+    color = C.amber;
+  } else if (states.includes('pending') || states.includes('saving')) {
+    text = 'Saving…';
+    color = C.muted;
+  } else {
+    text = online ? 'All changes saved' : 'Saved on this device';
+    color = C.green;
+  }
+  return (
+    <View style={s.save} accessibilityLiveRegion="polite">
+      <View style={[s.saveDot, { backgroundColor: color }]} />
+      <Text style={[s.saveText, { color }]} numberOfLines={1}>{text}</Text>
+    </View>
+  );
 }
 
 export default function DesktopHeader({ navigation, route, options, back }) {
@@ -54,6 +85,7 @@ export default function DesktopHeader({ navigation, route, options, back }) {
       </View>
 
       <View style={s.right}>
+        <SaveState />
         {session ? (
           <View style={s.session}>
             <Text style={s.sessionLabel}>Session</Text>
@@ -110,6 +142,9 @@ const s = StyleSheet.create({
   backText: { fontSize: 14, fontWeight: '600', color: C.ink, marginLeft: 2 },
   title: { fontSize: 20, fontWeight: '800', color: C.ink, letterSpacing: -0.2, flexShrink: 1 },
   right: { flexDirection: 'row', alignItems: 'center' },
+  save: { flexDirection: 'row', alignItems: 'center', marginRight: 18 },
+  saveDot: { width: 8, height: 8, borderRadius: 4, marginRight: 7 },
+  saveText: { fontSize: 13, fontWeight: '700' },
   session: { alignItems: 'flex-end', paddingRight: 18, marginRight: 14, borderRightWidth: 1, borderRightColor: C.line },
   sessionLabel: { fontSize: 11, color: C.muted, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4 },
   sessionValue: { fontSize: 14, color: C.ink, fontWeight: '700' },
