@@ -12,7 +12,7 @@
 
 import { CO_COUNT, MAX_STUDENTS, PO_COUNT, emptyLabBook, emptyTheoryBook, grid } from './obe';
 import { base64ToBytes, readZip, writeZip } from './zip';
-import { colsFrom, patchSheet, readWorkbook } from './xlsxLite';
+import { colsFrom, fixFormulaCells, patchSheet, readWorkbook } from './xlsxLite';
 
 const FIRST_ROW = 32; // CT, Attn_Assign, LabActivity: first student row
 const SEC_FIRST_ROW = 17; // SectionA / SectionB
@@ -128,6 +128,12 @@ export function exportWorkbook({ book, roster, heading }) {
   Object.keys(cells).forEach((name) => {
     const path = TEMPLATE_SHEETS[name];
     changes[path] = patchSheet(zip.text(path), cells[name]);
+  });
+  // Every sheet, so Microsoft Excel opens the file without "repairing" it.
+  Object.values(TEMPLATE_SHEETS).forEach((path) => {
+    const xml = changes[path] != null ? changes[path] : zip.text(path);
+    const fixed = fixFormulaCells(xml);
+    if (fixed !== xml) changes[path] = fixed;
   });
   return writeZip(zip, changes);
 }
