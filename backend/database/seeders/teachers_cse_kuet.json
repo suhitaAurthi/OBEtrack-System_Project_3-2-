@@ -1,5 +1,5 @@
 {
-  "source": "Department of CSE, KUET: Contact Number & Email Address (update 10/10/2024). Designations: Prof. on the list = Professor; the others as supplied on 04/12/2026. Dr. Md. Abdul Awal, Nabil Fayyaz Sadi, Waliul Islam Sumon, Sadia Islam and Ehsanul Karim (not on that list): as supplied on 04/12/2026. Faculty not on the 2K22 routine are added from the same contact list (with name); their routine initials are not known, so their logins use made-up initials (see id).",
+  "source": "Department of CSE, KUET: Contact Number & Email Address (update 10/10/2024). Designations: Prof. on the list = Professor; the others as supplied on 04/12/2026. Dr. Md. Abdul Awal, Nabil Fayyaz Sadi, Waliul Islam Sumon, Sadia Islam and Ehsanul Karim (not on that list): as supplied on 04/12/2026. Faculty not on the 2K22 routine are added from the same contact list (with name), except those listed in notTeachers; Mubtashim Abrar Nihal, Lamisha Binte Mizan Deya and Subah Nawar as supplied on 05/12/2026. Routine initials of these are not known, so their logins use made-up initials (see id).",
   "teachers": [
     {
       "id": "alm",
@@ -151,34 +151,6 @@
       "office": "CSE 218"
     },
     {
-      "id": "aa",
-      "name": "Mr. Abdul Aziz",
-      "email": "abdulaziz@cse.kuet.ac.bd",
-      "phone": "01753-258105",
-      "office": "CSE 219"
-    },
-    {
-      "id": "njk",
-      "name": "Ms. Nazia Jahan Khan Chowdhury",
-      "email": "naziajkc@cse.kuet.ac.bd",
-      "phone": "01682-039899",
-      "office": "CSE 206"
-    },
-    {
-      "id": "shs",
-      "name": "Mr. Md. Shahidul Salim",
-      "email": "ss@cse.kuet.ac.bd",
-      "phone": "01779-866124",
-      "office": "CSE 204"
-    },
-    {
-      "id": "db",
-      "name": "Ms. Dipannita Biswas",
-      "email": "dipannita@cse.kuet.ac.bd",
-      "phone": "01817-533920",
-      "office": "CSE 207"
-    },
-    {
       "id": "sh",
       "name": "Mr. Md. Sakhawat Hossain",
       "email": "sakhawat@cse.kuet.ac.bd",
@@ -186,25 +158,28 @@
       "office": "CSE 222"
     },
     {
-      "id": "fs",
-      "name": "Mr. Farhan Sadaf",
-      "email": "farhansadaf@cse.kuet.ac.bd",
-      "phone": "01784-812074",
-      "office": "CSE 301(D)"
+      "id": "man",
+      "name": "Mubtashim Abrar Nihal",
+      "designation": "Lecturer"
     },
     {
-      "id": "acd",
-      "name": "Argha Chandra Dhar",
-      "email": "dhar@cse.kuet.ac.bd",
-      "phone": "01793-075929",
-      "office": "CSE 303"
+      "id": "lbm",
+      "name": "Lamisha Binte Mizan Deya",
+      "designation": "Lecturer"
     },
     {
-      "id": "mho",
-      "name": "Md Mehrab Hossain Opi",
-      "email": "opi@cse.kuet.ac.bd",
-      "phone": "01710-655785",
-      "office": "CSE 303"
+      "id": "sn",
+      "name": "Subah Nawar",
+      "designation": "Lecturer"
     }
+  ],
+  "notTeachers": [
+    "aa",
+    "njk",
+    "shs",
+    "db",
+    "fs",
+    "acd",
+    "mho"
   ]
 }
