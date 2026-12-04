@@ -5,20 +5,22 @@ import { useStudent } from '../../context/StudentContext';
 import { Card, C } from '../../components/teacher/ui';
 import { Avatar, Empty } from '../../components/student/ui';
 import { myTeachers } from '../../utils/results';
+import { usePullToRefresh } from '../../components/PullRefresh';
 
 export default function StudentTeachersScreen({ navigation }) {
+  const refreshControl = usePullToRefresh();
   const { myOfferings, project } = useStudent();
   const teachers = useMemo(() => myTeachers(myOfferings, project), [myOfferings, project]);
 
   return (
-    <ScrollView contentContainerStyle={s.container}>
+    <ScrollView contentContainerStyle={s.container} refreshControl={refreshControl}>
       <Text style={s.lead}>Teachers of your courses this term. Tap one to see their profile and consultation hours.</Text>
       {teachers.map((t) => (
         <Card key={t.id} onPress={() => navigation.navigate('StudentTeacher', { teacherId: t.id })} style={s.row}>
           <Avatar name={t.name} size={46} />
           <View style={{ flex: 1, marginLeft: 12 }}>
             <Text style={s.name}>{t.name}</Text>
-            <Text style={s.sub}>{[t.designation, 'Dept. of CSE'].filter(Boolean).join(' · ')}</Text>
+            <Text style={s.sub}>{[t.designation, 'Department of Computer Science and Engineering'].filter(Boolean).join(' · ')}</Text>
             <Text style={s.teaches} numberOfLines={2}>
               {t.teaches.map((c) => c.code).join(' · ')}
             </Text>

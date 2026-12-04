@@ -26,7 +26,7 @@ export default function StudentFeedbackScreen({ route, navigation }) {
   const [busy, setBusy] = useState(false);
   if (!offering) {
     return (
-      <Screen>
+      <Screen refresh={false}>
         <Notice kind="error">You are not enrolled in this course.</Notice>
       </Screen>
     );
@@ -54,7 +54,7 @@ export default function StudentFeedbackScreen({ route, navigation }) {
   };
 
   return (
-    <Screen>
+    <Screen refresh={false}>
       <Text style={s.lead}>
         {offering.code} · {offering.title}. Your name and roll are not stored with your answers; teachers, the coordinator and the head only see averages and comments.
       </Text>

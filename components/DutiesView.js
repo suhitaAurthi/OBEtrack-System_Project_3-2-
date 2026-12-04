@@ -13,8 +13,10 @@ import { TeacherPickerSheet } from './AssignSheets';
 import { ReviewSheet, ChangeBadge, HeadNotes } from './Review';
 import { Section, Row, Avatar, IconButton, EmptyState, Sheet, Button, Chip, OptionRow } from './headUi';
 import { colors, space } from '../theme';
+import { usePullToRefresh } from './PullRefresh';
 
 export default function DutiesView({ onAdd }) {
+  const refreshControl = usePullToRefresh();
   const { role, duties, teachersById, setDutyTeacher, removeDuty, setCoordinator } = useAdmin();
   const isHead = role === 'head';
   const [picking, setPicking] = useState(null);
@@ -31,7 +33,7 @@ export default function DutiesView({ onAdd }) {
   const reviewHolder = reviewingDuty?.teacherId ? teachersById[reviewingDuty.teacherId] : null;
 
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
+    <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} refreshControl={refreshControl}>
       {groups.map((g) => (
         <Section key={g.type.key} title={g.type.label} flush>
           {g.type.key === 'routine' && !g.items.length && (

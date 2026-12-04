@@ -20,6 +20,7 @@ import {
 import { ReviewSheet, ChangeBadge, HeadNotes, ChangeCard } from '../../components/Review';
 import { changeTouchesCell, sameTarget } from '../../data/changes';
 import { colors, typeColors, space, radius } from '../../theme';
+import { usePullToRefresh } from '../../components/PullRefresh';
 
 function todayKey() {
   const d = new Date().getDay(); // 0 = Sunday
@@ -29,6 +30,7 @@ function todayKey() {
 const shortCode = (code = '') => code.replace(/^[A-Z]+\s*/, '');
 
 export default function RoutineScreen({ route, navigation }) {
+  const refreshControl = usePullToRefresh();
   const {
     years, routines, coursesById, teachersById, clashes, running, redraftRoutine,
     role, pending, changes, openSuggestions, coordinatorTeacher,
@@ -124,7 +126,7 @@ export default function RoutineScreen({ route, navigation }) {
         ]}
       />
 
-      <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} refreshControl={refreshControl}>
         <View style={{ marginTop: space.md }}>
           {mode === 'week' ? (
             <ChipRow>

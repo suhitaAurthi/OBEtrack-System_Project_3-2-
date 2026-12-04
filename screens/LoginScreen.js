@@ -122,7 +122,7 @@ export default function LoginScreen({ navigation }) {
         style={styles.flex}
       >
         <View style={styles.container}>
-          <Text style={styles.kicker}>CSE, KUET</Text>
+          <Text style={styles.kicker}>Department of Computer Science and Engineering, KUET</Text>
           <Text style={styles.title}>OBE System</Text>
           <Text style={styles.subtitle}>Outcome-based education records for the department. Sign in with your role.</Text>
 

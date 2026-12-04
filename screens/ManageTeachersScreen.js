@@ -13,8 +13,10 @@ import {
   Button, Sheet, Field, IconButton, ProgressBar, EmptyState,
 } from '../components/headUi';
 import { colors, space } from '../theme';
+import { usePullToRefresh } from '../components/PullRefresh';
 
 export default function ManageTeachersScreen({ navigation, route }) {
+  const refreshControl = usePullToRefresh();
   const { teachers, loads, settings, duties, headTeacher, coordinatorTeacher, pending } = useAdmin();
   const [tab, setTab] = useState('teachers');
   const [query, setQuery] = useState('');
@@ -67,7 +69,7 @@ export default function ManageTeachersScreen({ navigation, route }) {
       />
 
       {tab === 'teachers' ? (
-        <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} refreshControl={refreshControl} keyboardShouldPersistTaps="handled">
           <View style={{ marginTop: space.md }}>
             <SearchBox value={query} onChangeText={setQuery} placeholder="Search by name, designation or phone" />
           </View>

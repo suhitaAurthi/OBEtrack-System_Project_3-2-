@@ -21,6 +21,7 @@ import { setStatusBarStyle } from 'expo-status-bar';
 import Icon from './Icon';
 import { C, RADIUS, SPACE, FONT, typeColors } from '../theme';
 import { MARK_MAX_LENGTH, cleanMarkText, readMark } from '../utils/marks/markRules';
+import { usePullToRefresh } from './PullRefresh';
 
 export { C, RADIUS, SPACE, FONT };
 
@@ -40,10 +41,18 @@ export const STATUS_COLORS = {
 // ─── Page scaffolding ──────────────────────────────────────────────────────
 
 // A scrolling page with the standard padding. Use on every screen.
-export function Screen({ children, style, scroll = true, ...rest }) {
+// Swipe down to reload from the server; refresh={false} on editing pages.
+export function Screen({ children, style, scroll = true, refresh = true, ...rest }) {
+  const refreshControl = usePullToRefresh();
   if (!scroll) return <View style={[s.page, s.pagePad, style]}>{children}</View>;
   return (
-    <ScrollView style={s.page} contentContainerStyle={[s.pagePad, style]} keyboardShouldPersistTaps="handled" {...rest}>
+    <ScrollView
+      style={s.page}
+      contentContainerStyle={[s.pagePad, style]}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={refresh ? refreshControl : undefined}
+      {...rest}
+    >
       {children}
     </ScrollView>
   );

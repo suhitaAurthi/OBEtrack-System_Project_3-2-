@@ -12,6 +12,7 @@ import {
   ProgressBar, TypeBadge, Badge, EmptyState,
 } from '../components/headUi';
 import { colors, space } from '../theme';
+import { usePullToRefresh } from '../components/PullRefresh';
 
 export default function PerformanceScreen({ navigation, route }) {
   const [tab, setTab] = useState('readiness');
@@ -41,6 +42,7 @@ export default function PerformanceScreen({ navigation, route }) {
 }
 
 function Readiness({ initialFilter }) {
+  const refreshControl = usePullToRefresh();
   const { years, running, checklist, toggleChecklist, remindCourseTeachers, teachersById } = useAdmin();
   const [filter, setFilter] = useState(initialFilter || 'all');
   const [openId, setOpenId] = useState(null);
@@ -66,7 +68,7 @@ function Readiness({ initialFilter }) {
   const teacherNames = open ? [...new Set([...open.assign.A, ...open.assign.B])].map((id) => teachersById[id]?.name).filter(Boolean) : [];
 
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
+    <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} refreshControl={refreshControl}>
       <View style={styles.overall}>
         <Text style={styles.overallNum}>{overall}%</Text>
         <View style={{ flex: 1, marginLeft: space.md }}>

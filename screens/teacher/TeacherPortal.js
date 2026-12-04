@@ -10,6 +10,7 @@ import { TeacherContext } from '../../context/AttendanceContext';
 import { useDepartment, useSignOut } from '../../context/DepartmentContext';
 import { facultyById } from '../../data/attendanceData';
 import { stackOptions, tabOptions } from '../../components/ui';
+import { C } from '../../theme';
 import TeacherTodayScreen from './TeacherTodayScreen';
 import TeacherCoursesScreen from './TeacherCoursesScreen';
 import TeacherProfileScreen from './TeacherProfileScreen';
@@ -37,7 +38,18 @@ const Tab = createBottomTabNavigator();
 const IS_WEB = Platform.OS === 'web';
 
 // Desktop: every page gets DesktopHeader; the phone header is not used.
-const desktopStackOptions = { ...stackOptions, headerShown: true, header: (props) => <DesktopHeader {...props} /> };
+// Desktop: the desktop header on every page; the phone's pages (course page,
+// attendance, profile …) keep their phone width in the middle of the window,
+// only the dashboard and the marks grid use the full width.
+const WIDE_ROUTES = ['DesktopDashboard', 'DesktopMarks', 'MarksEntry'];
+const desktopStackOptions = ({ route }) => ({
+  ...stackOptions,
+  headerShown: true,
+  header: (props) => <DesktopHeader {...props} />,
+  contentStyle: WIDE_ROUTES.includes(route.name)
+    ? { backgroundColor: C.bg }
+    : { backgroundColor: C.bg, width: '100%', maxWidth: 720, alignSelf: 'center' },
+});
 const TAB_TITLES = { Today: 'Today', Courses: 'My Courses', Profile: 'Profile' };
 const desktopTabsOptions = ({ route }) => ({ title: TAB_TITLES[getFocusedRouteNameFromRoute(route) || (route.params && route.params.screen) || 'Today'] });
 

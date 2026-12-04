@@ -5,8 +5,10 @@ import { View, Text, ScrollView, Alert, StyleSheet } from 'react-native';
 import { useAdmin } from '../../context/AdminContext';
 import { Section, Button, Sheet, Field, Chip, Badge, IconButton, EmptyState, OptionRow } from '../../components/headUi';
 import { colors, space } from '../../theme';
+import { usePullToRefresh } from '../../components/PullRefresh';
 
 export default function NoticesScreen({ route }) {
+  const refreshControl = usePullToRefresh();
   const { notices, years, addNotice, removeNotice, togglePin } = useAdmin();
   const [composing, setComposing] = useState(false);
   const [title, setTitle] = useState('');
@@ -35,7 +37,7 @@ export default function NoticesScreen({ route }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.paper }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} refreshControl={refreshControl}>
         <View style={{ paddingHorizontal: space.xl, paddingTop: space.sm }}>
           <Button icon="plus" label="New notice" onPress={() => setComposing(true)} />
         </View>

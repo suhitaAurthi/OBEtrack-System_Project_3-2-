@@ -7,25 +7,27 @@ import { Card, Button, SectionTitle, C } from '../../components/ui';
 import FeedbackSummary from '../shared/FeedbackSummary';
 import { ATTENDANCE_RULES, WEEKDAY_NAMES } from '../../data/attendanceData';
 import { getGroupRoster, getRoster, shortGroup, periodLabel } from '../../utils/attendance';
+import { usePullToRefresh } from '../../components/PullRefresh';
 
 export default function TeacherProfileScreen() {
+  const refreshControl = usePullToRefresh();
   const { teacher, myOfferings, logout, fromAdmin } = useTeacher();
   const { feedback } = useDepartment();
   const initials = teacher.name
-    .replace(/^(Dr\.|Md\.)\s*/i, '')
+    .replace(/^(?:(?:Mr|Mrs|Ms|Dr|Prof|Md|Engr)\.?\s+)+/i, '')
     .split(' ')
     .map((w) => w[0])
     .slice(0, 2)
     .join('');
 
   return (
-    <ScrollView contentContainerStyle={s.container}>
+    <ScrollView contentContainerStyle={s.container} refreshControl={refreshControl}>
       <Card style={s.head}>
         <View style={s.avatar}>
           <Text style={s.avatarText}>{initials}</Text>
         </View>
         <Text style={s.name}>{teacher.name}</Text>
-        <Text style={s.sub}>{[teacher.designation, 'Dept. of CSE, KUET'].filter(Boolean).join(' · ')}</Text>
+        <Text style={s.sub}>{[teacher.designation, 'Department of Computer Science and Engineering, KUET'].filter(Boolean).join(' · ')}</Text>
         {teacher.email ? <Text style={s.sub}>{teacher.email}</Text> : null}
         {teacher.office ? <Text style={s.sub}>Office {teacher.office}</Text> : null}
       </Card>
