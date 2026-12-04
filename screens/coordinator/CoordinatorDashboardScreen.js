@@ -4,6 +4,7 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { PortalProvider } from '../../context/AdminContext';
+import { useSignOut } from '../../context/DepartmentContext';
 import Icon from '../../components/Icon';
 import { colors } from '../../theme';
 import CoordinatorHomeScreen from './CoordinatorHomeScreen';
@@ -15,8 +16,11 @@ const Tab = createBottomTabNavigator();
 const tabIcon = (name) => ({ color }) => <Icon name={name} size={22} color={color} />;
 
 export default function CoordinatorDashboardScreen({ navigation }) {
+  // Ends the online session too; replace('Login') alone sent the login
+  // screen's saved-session check straight back into this portal.
+  const signOut = useSignOut(navigation);
   return (
-    <PortalProvider role="coordinator" onLogout={() => navigation.replace('Login')}>
+    <PortalProvider role="coordinator" onLogout={signOut}>
       <Tab.Navigator
         screenOptions={{
           headerShown: false,

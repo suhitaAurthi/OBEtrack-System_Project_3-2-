@@ -5,6 +5,7 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { PortalProvider } from '../context/AdminContext';
+import { useSignOut } from '../context/DepartmentContext';
 import Icon from '../components/Icon';
 import { colors } from '../theme';
 import HomeScreen from './admin/HomeScreen';
@@ -44,8 +45,11 @@ function AdminTabs() {
 }
 
 export default function AdminDashboardScreen({ navigation }) {
+  // Ends the online session too; replace('Login') alone sent the login
+  // screen's saved-session check straight back into this portal.
+  const signOut = useSignOut(navigation);
   return (
-    <PortalProvider role="head" onLogout={() => navigation.replace('Login')}>
+    <PortalProvider role="head" onLogout={signOut}>
       <Stack.Navigator
         screenOptions={{
           headerStyle: { backgroundColor: colors.paper },
