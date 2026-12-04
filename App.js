@@ -14,11 +14,14 @@ import { StoreProvider } from './context/AdminContext';
 import { DepartmentProvider } from './context/DepartmentContext';
 import { AttendanceProvider } from './context/AttendanceContext';
 import { setupNotificationHandling } from './utils/push';
+import { installWebConfirm } from './utils/webConfirm';
 
 const Stack = createNativeStackNavigator();
 
 // Show attendance alerts that arrive while the app is open.
 setupNotificationHandling();
+// Web: "Delete this?" questions use the browser's confirm box.
+installWebConfirm();
 
 // Head (admin) and coordinator portals use StoreProvider (context/AdminContext),
 // which reads the signed-in session and shared data from DepartmentProvider.

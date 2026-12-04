@@ -16,6 +16,10 @@
 //   submitFeedback                                students (anonymous)
 //   setProjectMarks                               project supervisors
 //   setProjectGithub / uploadProjectDocument      project team members
+//   postDeptNotice / pinDeptNotice / deleteDeptNotice   head and coordinator
+//   saveObeTargets                                head
+//   setChecklistItem                              head (CO-PO mapping) / course teachers
+//   logActivity                                   head and coordinator portals
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Platform } from 'react-native';
@@ -44,7 +48,7 @@ function emptyState() {
   setFaculty([]);
   setOfferings([]);
   clearRosterCache();
-  return { faculty: [], coordinatorId: null, offerings: [], books: {}, feedback: [], feedbackGiven: {}, projectMarks: {}, projectInfo: {}, adminWorkspace: null };
+  return { faculty: [], coordinatorId: null, offerings: [], books: {}, feedback: [], feedbackGiven: {}, projectMarks: {}, projectInfo: {}, adminWorkspace: null, deptNotices: [], obeTargets: null, activity: [] };
 }
 
 function seedState() {
@@ -63,6 +67,10 @@ function seedState() {
     feedbackGiven: fb.given,
     projectMarks: seedProjectMarks(),
     projectInfo: {},
+    // online only (the offline demo keeps these inside the head / coordinator portal)
+    deptNotices: [],
+    obeTargets: null,
+    activity: [],
   };
 }
 
@@ -86,6 +94,15 @@ function reducer(state, action) {
 
     case 'ADMIN_WORKSPACE':
       return { ...state, adminWorkspace: action.workspace };
+
+    case 'DEPT_NOTICES':
+      return { ...state, deptNotices: action.fn(state.deptNotices || []) };
+
+    case 'OBE_TARGETS':
+      return { ...state, obeTargets: action.targets };
+
+    case 'ACTIVITY':
+      return { ...state, activity: [action.entry, ...(state.activity || [])].slice(0, 300) };
 
     case 'REMOVE_TEACHER': {
       const offerings = state.offerings.map((o) => {
@@ -249,6 +266,9 @@ export function DepartmentProvider({ children }) {
         projectMarks: data.projectMarks || {},
         projectInfo: data.projectInfo || {},
         adminWorkspace: data.adminWorkspace || null,
+        deptNotices: data.deptNotices || [],
+        obeTargets: data.obeTargets || null,
+        activity: data.activity || [],
       },
     });
     setAttendanceFeed((f) => ({ rev: f.rev + 1, sessions: data.sessions || [], warnings: data.warnings || [] }));
@@ -558,6 +578,54 @@ export function DepartmentProvider({ children }) {
     return o;
   }, [call]);
 
+  // Department notices (head / coordinator post; teachers and students read
+  // the ones meant for them), online only.
+  const postDeptNotice = useCallback(async (notice) => {
+    const res = await call(() => API.api('POST', '/dept-notices', notice));
+    dispatch({ type: 'DEPT_NOTICES', fn: (list) => [res.notice, ...list] });
+    return res.notice;
+  }, [call]);
+
+  const pinDeptNotice = useCallback(async (id, pinned) => {
+    const res = await call(() => API.api('PATCH', `/dept-notices/${id}`, { pinned }));
+    dispatch({ type: 'DEPT_NOTICES', fn: (list) => list.map((n) => (n.id === id ? res.notice : n)) });
+  }, [call]);
+
+  const deleteDeptNotice = useCallback(async (id) => {
+    await call(() => API.api('DELETE', `/dept-notices/${id}`));
+    dispatch({ type: 'DEPT_NOTICES', fn: (list) => list.filter((n) => n.id !== id) });
+  }, [call]);
+
+  // OBE and workload targets (head), online only.
+  const saveObeTargets = useCallback(async (targets) => {
+    const res = await call(() => API.api('PUT', '/admin/targets', targets));
+    dispatch({ type: 'OBE_TARGETS', targets: res.targets });
+    return res.targets;
+  }, [call]);
+
+  // OBE checklist of a course: the head approves the CO-PO mapping, the
+  // course's teachers tick the rest. Offline it stays on this device.
+  const setChecklistItem = useCallback(async (offeringId, key, done) => {
+    if (API.ONLINE) {
+      const res = await call(() => API.api('PUT', `/offerings/${encodeURIComponent(offeringId)}/checklist`, { key, done }));
+      dispatch({ type: 'SAVE_OFFERING', offering: res.offering });
+      if (res.entry) dispatch({ type: 'ACTIVITY', entry: res.entry });
+      return res.offering;
+    }
+    const o = stateRef.current.offerings.find((x) => x.id === offeringId);
+    if (!o) return null;
+    const next = { ...o, checklist: { ...(o.checklist || {}), [key]: { done, by: 'You', at: new Date().toISOString() } } };
+    dispatch({ type: 'SAVE_OFFERING', offering: next });
+    return next;
+  }, [call]);
+
+  // One line of the portals' activity log (the server names who did it).
+  const logActivity = useCallback(async (text) => {
+    const res = await call(() => API.api('POST', '/admin/activity', { text }));
+    dispatch({ type: 'ACTIVITY', entry: res.entry });
+    return res.entry;
+  }, [call]);
+
   // Head and coordinator portals (context/AdminContext.js), online only.
   // The coordinator's working copy: save it, based on `version`. A 409 means
   // someone else saved first; the server's copy is taken and the error is
@@ -707,6 +775,12 @@ export function DepartmentProvider({ children }) {
       saveAdminWorkspace,
       applyAdminChanges,
       setOfferingParts,
+      postDeptNotice,
+      pinDeptNotice,
+      deleteDeptNotice,
+      saveObeTargets,
+      setChecklistItem,
+      logActivity,
       saveOffering,
       deleteOffering,
       reviewOffering,
@@ -720,7 +794,7 @@ export function DepartmentProvider({ children }) {
       documentUrl,
       resetDemo,
     }),
-    [state, bookStatus, ready, session, syncError, syncing, attendanceFeed, login, logout, reload, call, addTeacher, updateTeacher, removeTeacher, setCoordinator, saveAdminWorkspace, applyAdminChanges, setOfferingParts, saveOffering, deleteOffering, reviewOffering, updateBook, flushBooks, registerEditor, submitFeedback, setProjectMarks, setProjectGithub, uploadProjectDocument, documentUrl, resetDemo]
+    [state, bookStatus, ready, session, syncError, syncing, attendanceFeed, login, logout, reload, call, addTeacher, updateTeacher, removeTeacher, setCoordinator, saveAdminWorkspace, applyAdminChanges, setOfferingParts, postDeptNotice, pinDeptNotice, deleteDeptNotice, saveObeTargets, setChecklistItem, logActivity, saveOffering, deleteOffering, reviewOffering, updateBook, flushBooks, registerEditor, submitFeedback, setProjectMarks, setProjectGithub, uploadProjectDocument, documentUrl, resetDemo]
   );
 
   return <DepartmentContext.Provider value={value}>{children}</DepartmentContext.Provider>;

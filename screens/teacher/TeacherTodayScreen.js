@@ -17,6 +17,7 @@ import {
   summarizeOffering,
 } from '../../utils/attendance';
 import { WEEKDAY_NAMES } from '../../data/attendanceData';
+import DeptNotices from '../../components/DeptNotices';
 
 function greeting() {
   const h = new Date().getHours();
@@ -122,6 +123,8 @@ export default function TeacherTodayScreen({ navigation }) {
         <Stat value={pending.length} label="pending sheets" color={pending.length ? C.red : C.ink} />
         <Stat value={riskTotal} label="students below 60%" color={riskTotal ? C.red : C.ink} />
       </Card>
+
+      <DeptNotices />
 
       <SectionTitle>Today's classes</SectionTitle>
       {todayItems.length === 0 && (

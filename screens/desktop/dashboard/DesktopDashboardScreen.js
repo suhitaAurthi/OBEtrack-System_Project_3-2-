@@ -9,6 +9,7 @@ import { useDepartment } from '../../../context/DepartmentContext';
 import { Button, Notice, Pill, TypeBadge } from '../../../components/ui';
 import { courseLine, marksTargets } from '../marks/DesktopMarksScreen';
 import { C } from '../../../theme';
+import DeptNotices from '../../../components/DeptNotices';
 
 function Stat({ value, label }) {
   return (
@@ -122,6 +123,9 @@ export default function DesktopDashboardScreen({ navigation }) {
           {pastOfferings.length} course{pastOfferings.length === 1 ? '' : 's'} from earlier terms: under Marks Entry and My Courses.
         </Text>
       ) : null}
+      <View style={{ marginTop: 24, maxWidth: 820 }}>
+        <DeptNotices />
+      </View>
     </ScrollView>
   );
 }

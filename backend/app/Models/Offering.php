@@ -14,10 +14,15 @@ class Offering extends Model
         'parts' => 'array',
         'extra_rolls' => 'array',
         'routine' => 'array',
+        'checklist' => 'array',
         'archived' => 'boolean',
         'year' => 'integer',
         'term' => 'integer',
     ];
+
+    /** OBE checklist items; the head approves `mapping`, the course's teachers tick the rest. */
+    public const CHECKLIST = ['outline', 'mapping', 'plan', 'marks', 'scripts', 'feedback', 'report'];
+    public const CHECKLIST_HEAD = ['mapping'];
 
     public function bookId(): string
     {
@@ -73,6 +78,8 @@ class Offering extends Model
             'parts' => $this->type === 'theory' ? $this->partsOrDefault() : null,
             'extraRolls' => $this->extra_rolls ?? [],
             'routine' => $this->routine ?? [],
+            // OBE checklist: { key: { done, by, at } }
+            'checklist' => (object) ($this->checklist ?? []),
             'proposedAt' => optional($this->proposed_at)->toDateTimeString(),
             'reviewedAt' => optional($this->reviewed_at)->toDateTimeString(),
         ];

@@ -2,16 +2,19 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\ActivityEntry;
 use App\Models\AdminWorkspace;
 use App\Models\AttendanceWarning;
 use App\Models\ClassSession;
 use App\Models\CourseBook;
+use App\Models\DeptNotice;
 use App\Models\Feedback;
 use App\Models\FeedbackGiven;
 use App\Models\Offering;
 use App\Models\ProjectMark;
 use App\Models\ProjectTeam;
 use App\Models\Setting;
+use App\Models\Student;
 use App\Models\StudentNotice;
 use App\Models\Teacher;
 use App\Support\BookView;
@@ -39,6 +42,8 @@ class BootstrapController extends ApiController
             'faculty' => $teachers,
             'coordinatorId' => Setting::get('coordinator_id'),
             'offerings' => ($isStudent ? $offerings->where('status', 'approved') : $offerings)->map->toApp()->values(),
+            'obeTargets' => PortalController::targets(),
+            'deptNotices' => $this->deptNotices($u),
         ];
 
         if ($isStudent) {
@@ -70,8 +75,19 @@ class BootstrapController extends ApiController
         $out['projectMarks'] = $this->projectMarks($teams);
         $out['projectInfo'] = $this->projectInfo($teams);
         // head and coordinator portals: the coordinator's working copy
-        if ($all) $out['adminWorkspace'] = AdminWorkspace::current()->toApp();
+        if ($all) {
+            $out['adminWorkspace'] = AdminWorkspace::current()->toApp();
+            $out['activity'] = ActivityEntry::orderByDesc('id')->limit(300)->get()->map->toApp()->values();
+        }
         return response()->json($out);
+    }
+
+    // Department notices meant for this login, pinned first, newest first.
+    private function deptNotices($u)
+    {
+        $batch = $u->isStudent() ? optional(Student::find($u->roll))->batch_id : null;
+        return DeptNotice::orderByDesc('pinned')->orderByDesc('id')->limit(100)->get()
+            ->filter(fn (DeptNotice $n) => $n->isFor($u, $batch))->map->toApp()->values();
     }
 
     // { courseId: { roll: { criterion: marks } } }

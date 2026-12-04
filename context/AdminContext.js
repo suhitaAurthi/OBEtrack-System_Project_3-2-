@@ -22,8 +22,12 @@
 //   working copy       the coordinator's draft, what was sent to the head
 //                      and the head's notes (saved on the server, so the
 //                      head sees them on another device)
-// Still kept only in this app session for now: notices, OBE targets, the
-// readiness checklist and the activity log.
+//   notices            department notices; teachers and students read the
+//                      ones meant for them
+//   OBE targets        pass mark, attainment, attendance and load limits
+//   OBE checklist      kept on each course's offering; the head approves the
+//                      CO-PO mapping, the course's teachers tick the rest
+//   activity log       every portal action, with who did it
 // Offline (demo without a server), everything is the demo data below.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useDepartment } from './DepartmentContext';
@@ -36,6 +40,7 @@ import {
   coursesOfChanges,
   withCoordinator,
   sessionOfBatch,
+  offeringFor,
 } from '../data/adminSync';
 import {
   YEARS,
@@ -46,6 +51,7 @@ import {
   INITIAL_NOTICES,
   DEFAULT_SETTINGS,
   DUTY_TYPES,
+  OBE_CHECKLIST,
   initialChecklist,
 } from '../data/mockData';
 import {
@@ -310,11 +316,22 @@ export function StoreProvider({ children }) {
     else setSubmittedDemo(drop);
   }, [live, draft]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Online the checklist is what is saved on each running course's offering
+  // (nothing ticked until someone ticks it).
   const running = useMemo(() => runningCourses(courseMeta, years), [courseMeta, years]);
-  const checklist = useMemo(
-    () => (online ? { ...initialChecklist(running), ...checklistState } : checklistState),
-    [online, running, checklistState]
-  );
+  const checklistOnline = useMemo(() => {
+    if (!online) return null;
+    const out = {};
+    running.forEach((c) => {
+      const saved = offeringFor(c, dept.offerings)?.checklist || {};
+      out[c.id] = Object.fromEntries(OBE_CHECKLIST.map((i) => [i.key, !!saved[i.key]?.done]));
+    });
+    return out;
+  }, [online, running, dept.offerings]);
+  const settingsOnline = useMemo(() => ({ ...DEFAULT_SETTINGS, ...(dept.obeTargets || {}) }), [dept.obeTargets]);
+  const logOnline = useCallback((actor, text) => {
+    dept.logActivity(text).catch(() => {});
+  }, [dept]);
 
   const value = online
     ? {
@@ -333,8 +350,10 @@ export function StoreProvider({ children }) {
       suggestions: ws?.suggestions || [],
       setSuggestions: (fn) => change('suggestions', fn),
       setLiveDuties: (fn) => change('liveDuties', fn),
-      checklist, setChecklist, notices, setNotices, settings, setSettings,
-      activity: activity.filter((a) => !a.id.match(/^a[0-2]$/)), log,
+      checklist: checklistOnline, setChecklist: () => {},
+      notices: dept.deptNotices || [], setNotices: () => {},
+      settings: settingsOnline, setSettings: () => {},
+      activity: dept.activity || [], log: logOnline,
       dept,
     }
     : {
@@ -346,7 +365,7 @@ export function StoreProvider({ children }) {
       draft: draftDemo, setDraft: setDraftDemo,
       submitted: submittedDemo, setSubmitted: setSubmittedDemo,
       suggestions: suggestionsDemo, setSuggestions: setSuggestionsDemo,
-      checklist, setChecklist, notices, setNotices, settings, setSettings, activity, log,
+      checklist: checklistState, setChecklist, notices, setNotices, settings, setSettings, activity, log,
     };
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
@@ -634,16 +653,45 @@ export function PortalProvider({ role, onLogout, children }) {
   // ---------- OBE, settings, notices (head) ----------
   const toggleChecklist = (courseId, key) => {
     const nextValue = !st.checklist[courseId]?.[key];
+    if (st.online) {
+      // saved on the course's offering; the server writes the log line
+      const off = offeringFor(metaById[courseId] || { id: courseId }, st.dept.offerings);
+      if (!off) {
+        quiet(st.dept.call(() => Promise.reject(new Error(`${codeOf(courseId)} has no teachers yet. Its checklist starts once the course is assigned.`))));
+        return;
+      }
+      quiet(st.dept.setChecklistItem(off.id, key, nextValue));
+      return;
+    }
     st.setChecklist((prev) => ({ ...prev, [courseId]: { ...prev[courseId], [key]: nextValue } }));
     if (key === 'mapping') log(`${nextValue ? 'Approved' : 'Withdrew approval of'} CO-PO mapping for ${codeOf(courseId)}`);
   };
 
   const updateSettings = (patch) => {
+    if (st.online) {
+      quiet(st.dept.saveObeTargets({ ...st.settings, ...patch })).then((res) => res && log('Updated OBE and workload targets'));
+      return;
+    }
     st.setSettings((prev) => ({ ...prev, ...patch }));
     log('Updated OBE and workload targets');
   };
 
-  const addNotice = ({ title, body, audience, pinned }) => {
+  // Who reads a notice: the composer's audience label → { kind, batch?, teacherIds? }.
+  const audienceTo = (audience, teacherIds) => {
+    if (teacherIds) return { kind: 'teachers_list', teacherIds };
+    if (audience === 'All teachers') return { kind: 'teachers' };
+    if (audience === 'All students') return { kind: 'students' };
+    const y = YRS.find((x) => audience === `${x.label} students (${x.batch})`);
+    return y ? { kind: 'batch', batch: y.batch } : { kind: 'everyone' };
+  };
+
+  const addNotice = ({ title, body, audience, pinned, teacherIds }) => {
+    if (st.online) {
+      const to = audienceTo(audience, teacherIds);
+      quiet(st.dept.postDeptNotice({ title: title.trim(), body: body.trim(), audience, pinned: !!pinned, to }))
+        .then((n) => n && log(`Posted notice "${n.title}" to ${audience}`));
+      return;
+    }
     const n = { id: uid('n'), title: title.trim(), body: body.trim(), audience, pinned: !!pinned, date: new Date().toISOString().slice(0, 10) };
     st.setNotices((prev) => [n, ...prev]);
     log(`Posted notice "${n.title}" to ${audience}`);
@@ -651,11 +699,22 @@ export function PortalProvider({ role, onLogout, children }) {
 
   const removeNotice = (id) => {
     const n = st.notices.find((x) => x.id === id);
+    if (st.online) {
+      quiet(st.dept.deleteDeptNotice(id).then(() => true)).then((done) => done && log(`Deleted notice "${n?.title}"`));
+      return;
+    }
     st.setNotices((prev) => prev.filter((x) => x.id !== id));
     log(`Deleted notice "${n?.title}"`);
   };
 
-  const togglePin = (id) => st.setNotices((prev) => prev.map((x) => (x.id === id ? { ...x, pinned: !x.pinned } : x)));
+  const togglePin = (id) => {
+    if (st.online) {
+      const n = st.notices.find((x) => x.id === id);
+      if (n) quiet(st.dept.pinDeptNotice(id, !n.pinned));
+      return;
+    }
+    st.setNotices((prev) => prev.map((x) => (x.id === id ? { ...x, pinned: !x.pinned } : x)));
+  };
 
   const remindCourseTeachers = (courseId, missing) => {
     const course = coursesById[courseId];
@@ -664,6 +723,7 @@ export function PortalProvider({ role, onLogout, children }) {
       title: `${course.code}: OBE items pending`,
       body: `Please complete: ${missing.join('; ')}.`,
       audience: ids.map(nameOf).join(', ') || 'course teachers',
+      teacherIds: ids.length ? ids : undefined,
     });
   };
 
