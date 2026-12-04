@@ -20,8 +20,9 @@ use Illuminate\Support\Facades\Hash;
  *
  * Safe to run again. Teachers are added or updated by their initials
  * (login = initials in lower case, the demo teacher password until they
- * change it). Designation and e-mail stay empty until the head fills them
- * in; values already entered are never overwritten. 2K22's current offering
+ * change it). Designation, e-mail, phone and office come from the
+ * department's contact list (teachers_cse_kuet.json) where it has them and
+ * otherwise stay empty; values already entered are never overwritten. 2K22's current offering
  * of each course is updated in place, so marks already entered stay with
  * the course; missing ones are created. Kazi Saeed Alam (the course
  * coordinator on the sheet) becomes the coordinator and Prof. Dr.
@@ -40,18 +41,35 @@ class KuetRoutineSeeder extends Seeder
             if (! empty($d['head'])) $people[] = $d['head'] + ['isHead' => true];
             foreach ($people as $t) {
                 $existing = Teacher::find($t['id']);
+                // made-up values an earlier version of this seeder wrote
+                $designation = $existing->designation ?? null;
+                $email = $existing->email ?? null;
+                if ($designation === 'Faculty member') $designation = null;
+                if ($email === $t['id'] . '@cse.kuet.ac.bd') $email = null;
                 Teacher::updateOrCreate(['id' => $t['id']], [
                     'name' => $t['name'],
-                    'designation' => $existing->designation ?? null,
-                    'email' => $existing->email ?? null,
+                    'designation' => $designation,
+                    'email' => $email,
                     'phone' => $existing->phone ?? null,
                     'username' => $t['id'],
                     'status' => $existing->status ?? 'active',
                 ]);
                 $u = User::where('username', $t['id'])->first();
-                if ($u) $u->update(['name' => $t['name'], 'role' => 'teacher', 'teacher_id' => $t['id']]);
+                if ($u) $u->update(['name' => $t['name'], 'role' => 'teacher', 'teacher_id' => $t['id']] + ($u->email === $t['id'] . '@cse.kuet.ac.bd' ? ['email' => null] : []));
                 else User::create(['name' => $t['name'], 'username' => $t['id'], 'role' => 'teacher', 'teacher_id' => $t['id'], 'email' => null, 'password' => $password]);
             }
+            // contact details from the department's list, only where still empty
+            // (what the head has entered since is never overwritten)
+            $contacts = json_decode(file_get_contents(__DIR__ . '/teachers_cse_kuet.json'), true);
+            foreach ($contacts['teachers'] as $c) {
+                $t = Teacher::find($c['id']);
+                if (! $t) continue;
+                foreach (['designation', 'email', 'phone', 'office'] as $f) {
+                    if (! empty($c[$f]) && empty($t->{$f})) $t->{$f} = $c[$f];
+                }
+                $t->save();
+            }
+
             // one head of the department: the one who signed the routine
             if (! empty($d['head'])) {
                 Teacher::where('id', '!=', $d['head']['id'])->where('is_head', true)->update(['is_head' => false]);

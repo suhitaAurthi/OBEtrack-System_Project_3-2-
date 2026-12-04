@@ -27,6 +27,7 @@ export default function TeacherProfileScreen() {
         <Text style={s.name}>{teacher.name}</Text>
         <Text style={s.sub}>{[teacher.designation, 'Dept. of CSE, KUET'].filter(Boolean).join(' · ')}</Text>
         {teacher.email ? <Text style={s.sub}>{teacher.email}</Text> : null}
+        {teacher.office ? <Text style={s.sub}>Office {teacher.office}</Text> : null}
       </Card>
 
       <SectionTitle>Weekly routine</SectionTitle>

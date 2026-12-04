@@ -78,6 +78,7 @@ class AdminController extends ApiController
             'designation' => 'sometimes|nullable|string|max:80',
             'email' => ['sometimes', 'nullable', 'email', 'max:160', Rule::unique('teachers', 'email')->ignore($t->id)],
             'phone' => 'sometimes|nullable|string|max:32',
+            'office' => 'sometimes|nullable|string|max:40',
             'status' => ['sometimes', Rule::in(['active', 'leave'])],
         ]);
         $t->fill($data)->save();

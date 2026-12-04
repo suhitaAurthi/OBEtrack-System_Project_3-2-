@@ -53,7 +53,7 @@ export default function StudentTeacherScreen({ route, navigation }) {
       <SectionTitle>Contact</SectionTitle>
       <Card style={{ paddingVertical: 4 }}>
         <InfoRow label="Email" value={teacher.email || '—'} />
-        <InfoRow label="Office" value={extra.office || '—'} />
+        <InfoRow label="Office" value={teacher.office || extra.office || '—'} />
         <InfoRow label="Consultation hours" value={extra.consultation || '—'} last />
       </Card>
 

@@ -76,6 +76,7 @@ export default function TeacherDetailScreen({ route, navigation }) {
           <Text style={styles.meta}>{teacher.designation || 'Designation not entered yet'}</Text>
           <Text style={styles.meta}>{teacher.email || 'No email yet'}</Text>
           <Text style={styles.meta}>{teacher.phone || 'No phone number yet'}</Text>
+          {teacher.office ? <Text style={styles.meta}>Office {teacher.office}</Text> : null}
           {(isHead || isCoord) && (
             <View style={{ flexDirection: 'row', marginTop: 6 }}>
               <Badge label={isHead ? 'Head of Department' : 'Course and routine coordinator'} tone="ink" />

@@ -22,6 +22,7 @@ class Teacher extends Model
             'username' => $this->username,
             'isHead' => $this->is_head,
             'status' => $this->status ?? 'active',
+            'office' => $this->office,
         ];
         if ($withPhone) $out['phone'] = $this->phone;
         return $out;

@@ -179,7 +179,7 @@ export function StoreProvider({ children }) {
   const years = useMemo(() => (online ? yearsFromBatches() : YEARS), [online]);
   const courseMeta = useMemo(() => (online ? coursesFromServer(dept.offerings) : COURSE_META), [online, dept.offerings]);
   const teachersOnline = useMemo(
-    () => dept.faculty.map((f) => ({ id: f.id, name: f.name, designation: f.designation, email: f.email, phone: f.phone || '', status: f.status || 'active' })),
+    () => dept.faculty.map((f) => ({ id: f.id, name: f.name, designation: f.designation, email: f.email, phone: f.phone || '', status: f.status || 'active', office: f.office || '' })),
     [dept.faculty]
   );
   const headId = online ? dept.faculty.find((f) => f.isHead)?.id : DEPARTMENT.headId;
