@@ -20,14 +20,15 @@ const Stack = createNativeStackNavigator();
 // Show attendance alerts that arrive while the app is open.
 setupNotificationHandling();
 
-// Head (admin) and coordinator portals use StoreProvider (context/AdminContext).
+// Head (admin) and coordinator portals use StoreProvider (context/AdminContext),
+// which reads the signed-in session and shared data from DepartmentProvider.
 // Teacher and student portals use DepartmentProvider + AttendanceProvider.
 export default function App() {
   return (
     <SafeAreaProvider>
       {/* One shared store, so the coordinator's changes are still there when the head signs in. */}
-      <StoreProvider>
-        <DepartmentProvider>
+      <DepartmentProvider>
+        <StoreProvider>
           <AttendanceProvider>
             <View style={{ flex: 1 }}>
               <NavigationContainer>
@@ -43,8 +44,8 @@ export default function App() {
               <SyncStatus />
             </View>
           </AttendanceProvider>
-        </DepartmentProvider>
-      </StoreProvider>
+        </StoreProvider>
+      </DepartmentProvider>
     </SafeAreaProvider>
   );
 }

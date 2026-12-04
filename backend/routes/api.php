@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookController;
@@ -20,6 +21,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // head
     Route::post('/teachers', [DepartmentController::class, 'addTeacher']);
     Route::delete('/teachers/{id}', [DepartmentController::class, 'removeTeacher']);
+    Route::patch('/teachers/{id}', [AdminController::class, 'updateTeacher']);
+    Route::put('/admin/workspace', [AdminController::class, 'saveWorkspace']);
+    Route::post('/admin/apply', [AdminController::class, 'apply']);
     Route::put('/settings/coordinator', [DepartmentController::class, 'setCoordinator']);
     Route::post('/offerings/{id}/review', [DepartmentController::class, 'review']);
     // coordinator

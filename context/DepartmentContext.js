@@ -44,7 +44,7 @@ function emptyState() {
   setFaculty([]);
   setOfferings([]);
   clearRosterCache();
-  return { faculty: [], coordinatorId: null, offerings: [], books: {}, feedback: [], feedbackGiven: {}, projectMarks: {}, projectInfo: {} };
+  return { faculty: [], coordinatorId: null, offerings: [], books: {}, feedback: [], feedbackGiven: {}, projectMarks: {}, projectInfo: {}, adminWorkspace: null };
 }
 
 function seedState() {
@@ -78,6 +78,15 @@ function reducer(state, action) {
     case 'ADD_TEACHER':
       return { ...state, faculty: [...state.faculty, action.teacher] };
 
+    case 'UPDATE_TEACHER':
+      return { ...state, faculty: state.faculty.map((f) => (f.id === action.teacher.id ? { ...f, ...action.teacher } : f)) };
+
+    case 'SET_OFFERINGS':
+      return { ...state, offerings: action.offerings };
+
+    case 'ADMIN_WORKSPACE':
+      return { ...state, adminWorkspace: action.workspace };
+
     case 'REMOVE_TEACHER': {
       const offerings = state.offerings.map((o) => {
         if (!o.teacherIds.includes(action.id)) return o;
@@ -91,7 +100,9 @@ function reducer(state, action) {
         ...state,
         faculty: state.faculty.filter((f) => f.id !== action.id),
         coordinatorId: state.coordinatorId === action.id ? null : state.coordinatorId,
-        offerings,
+        offerings: offerings.map((o) => (o.sectionTeachers
+          ? { ...o, sectionTeachers: { A: o.sectionTeachers.A.filter((t) => t !== action.id), B: o.sectionTeachers.B.filter((t) => t !== action.id) } }
+          : o)),
       };
     }
 
@@ -237,6 +248,7 @@ export function DepartmentProvider({ children }) {
         feedbackGiven: data.feedbackGiven || {},
         projectMarks: data.projectMarks || {},
         projectInfo: data.projectInfo || {},
+        adminWorkspace: data.adminWorkspace || null,
       },
     });
     setAttendanceFeed((f) => ({ rev: f.rev + 1, sessions: data.sessions || [], warnings: data.warnings || [] }));
@@ -522,6 +534,46 @@ export function DepartmentProvider({ children }) {
     dispatch({ type: 'SET_COORDINATOR', id });
   }, [call]);
 
+  // Head: a teacher's details or "on leave".
+  const updateTeacher = useCallback(async (id, patch) => {
+    if (API.ONLINE) {
+      const res = await call(() => API.api('PATCH', `/teachers/${id}`, patch));
+      dispatch({ type: 'UPDATE_TEACHER', teacher: res.teacher });
+      return res.teacher;
+    }
+    dispatch({ type: 'UPDATE_TEACHER', teacher: { id, ...patch } });
+    return { id, ...patch };
+  }, [call]);
+
+  // Head and coordinator portals (context/AdminContext.js), online only.
+  // The coordinator's working copy: save it, based on `version`. A 409 means
+  // someone else saved first; the server's copy is taken and the error is
+  // passed on so the portal can say so.
+  const saveAdminWorkspace = useCallback(async (payload) => {
+    try {
+      const res = await call(() => API.api('PUT', '/admin/workspace', payload));
+      dispatch({ type: 'ADMIN_WORKSPACE', workspace: res.workspace });
+      return res.workspace;
+    } catch (e) {
+      if (e.status === 409 && e.body && e.body.workspace) dispatch({ type: 'ADMIN_WORKSPACE', workspace: e.body.workspace });
+      throw e;
+    }
+  }, [call]);
+
+  // Head approves: the approved teachers and routine go into the offerings
+  // (what teachers and students see) together with the working copy.
+  const applyAdminChanges = useCallback(async (payload) => {
+    try {
+      const res = await call(() => API.api('POST', '/admin/apply', payload));
+      dispatch({ type: 'SET_OFFERINGS', offerings: res.offerings });
+      dispatch({ type: 'ADMIN_WORKSPACE', workspace: res.workspace });
+      return res;
+    } catch (e) {
+      if (e.status === 409 && e.body && e.body.workspace) dispatch({ type: 'ADMIN_WORKSPACE', workspace: e.body.workspace });
+      throw e;
+    }
+  }, [call]);
+
   // Coordinator: every change goes (back) to the head as a proposal.
   const saveOffering = useCallback(async (offering) => {
     if (API.ONLINE) {
@@ -636,8 +688,11 @@ export function DepartmentProvider({ children }) {
       reload,
       call,
       addTeacher,
+      updateTeacher,
       removeTeacher,
       setCoordinator,
+      saveAdminWorkspace,
+      applyAdminChanges,
       saveOffering,
       deleteOffering,
       reviewOffering,
@@ -651,7 +706,7 @@ export function DepartmentProvider({ children }) {
       documentUrl,
       resetDemo,
     }),
-    [state, bookStatus, ready, session, syncError, syncing, attendanceFeed, login, logout, reload, call, addTeacher, removeTeacher, setCoordinator, saveOffering, deleteOffering, reviewOffering, updateBook, flushBooks, registerEditor, submitFeedback, setProjectMarks, setProjectGithub, uploadProjectDocument, documentUrl, resetDemo]
+    [state, bookStatus, ready, session, syncError, syncing, attendanceFeed, login, logout, reload, call, addTeacher, updateTeacher, removeTeacher, setCoordinator, saveAdminWorkspace, applyAdminChanges, saveOffering, deleteOffering, reviewOffering, updateBook, flushBooks, registerEditor, submitFeedback, setProjectMarks, setProjectGithub, uploadProjectDocument, documentUrl, resetDemo]
   );
 
   return <DepartmentContext.Provider value={value}>{children}</DepartmentContext.Provider>;

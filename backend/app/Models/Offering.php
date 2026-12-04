@@ -11,6 +11,7 @@ class Offering extends Model
     protected $guarded = [];
     protected $casts = [
         'teacher_ids' => 'array',
+        'section_teachers' => 'array',
         'extra_rolls' => 'array',
         'routine' => 'array',
         'archived' => 'boolean',
@@ -50,6 +51,8 @@ class Offering extends Model
             'headNote' => $this->head_note ?? '',
             'archived' => $this->archived,
             'teacherIds' => $this->teacher_ids ?? [],
+            // who teaches each section; older rows: every teacher, both sections
+            'sectionTeachers' => $this->section_teachers ?? ['A' => $this->teacher_ids ?? [], 'B' => $this->teacher_ids ?? []],
             'extraRolls' => $this->extra_rolls ?? [],
             'routine' => $this->routine ?? [],
             'proposedAt' => optional($this->proposed_at)->toDateTimeString(),

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\AdminWorkspace;
 use App\Models\AttendanceWarning;
 use App\Models\ClassSession;
 use App\Models\CourseBook;
@@ -68,6 +69,8 @@ class BootstrapController extends ApiController
         $teams = $all ? ProjectTeam::all() : ProjectTeam::where('supervisor_id', $teacherId)->get();
         $out['projectMarks'] = $this->projectMarks($teams);
         $out['projectInfo'] = $this->projectInfo($teams);
+        // head and coordinator portals: the coordinator's working copy
+        if ($all) $out['adminWorkspace'] = AdminWorkspace::current()->toApp();
         return response()->json($out);
     }
 

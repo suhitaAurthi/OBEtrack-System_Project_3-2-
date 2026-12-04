@@ -12,8 +12,30 @@
 //                   duties and routines, then sends the changes to the
 //                   head for approval.
 // Every action is written to the activity log with who did it.
-// When the Laravel API is ready, each action becomes an API call.
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+//
+// Online (the app has a server address and the head or coordinator is
+// signed in), the data is the shared Laravel database:
+//   teachers           the department's teachers (with "on leave")
+//   approved data      the approved offerings: who teaches each section and
+//                      the routine; the same rows the teacher and student
+//                      portals read, so an approval reaches them at once
+//   working copy       the coordinator's draft, what was sent to the head
+//                      and the head's notes (saved on the server, so the
+//                      head sees them on another device)
+// Still kept only in this app session for now: notices, OBE targets, the
+// readiness checklist and the activity log.
+// Offline (demo without a server), everything is the demo data below.
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useDepartment } from './DepartmentContext';
+import {
+  yearsFromBatches,
+  coursesFromServer,
+  liveFromServer,
+  cleanDraft,
+  offeringPayloads,
+  coursesOfChanges,
+  withCoordinator,
+} from '../data/adminSync';
 import {
   YEARS,
   DEPARTMENT,
@@ -118,13 +140,20 @@ function seed() {
 }
 
 export function StoreProvider({ children }) {
+  const dept = useDepartment();
+  const role = dept.session?.user?.role;
+  const online = !!dept.online && (role === 'admin' || role === 'coordinator');
+
+  // ---------- demo (offline) data ----------
   const [initial] = useState(seed);
-  const [teachers, setTeachers] = useState(INITIAL_TEACHERS);
-  const [live, setLive] = useState(initial.live);
-  const [draft, setDraft] = useState(initial.draft);
-  const [submitted, setSubmitted] = useState(initial.submitted);
-  const [suggestions, setSuggestions] = useState(initial.suggestions);
-  const [checklist, setChecklist] = useState(() => initialChecklist(runningCourses(INITIAL_COURSES, YEARS)));
+  const [teachersDemo, setTeachersDemo] = useState(INITIAL_TEACHERS);
+  const [liveDemo, setLiveDemo] = useState(initial.live);
+  const [draftDemo, setDraftDemo] = useState(initial.draft);
+  const [submittedDemo, setSubmittedDemo] = useState(initial.submitted);
+  const [suggestionsDemo, setSuggestionsDemo] = useState(initial.suggestions);
+
+  // ---------- kept in this session only (both modes, for now) ----------
+  const [checklistState, setChecklist] = useState(() => initialChecklist(runningCourses(INITIAL_COURSES, YEARS)));
   const [notices, setNotices] = useState(INITIAL_NOTICES);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [activity, setActivity] = useState([
@@ -137,23 +166,187 @@ export function StoreProvider({ children }) {
     setActivity((prev) => [{ id: uid('a'), actor, text, at: new Date().toISOString() }, ...prev].slice(0, 300));
   }, []);
 
-  // Forget "sent" marks for changes that no longer exist.
+  // ---------- shared database (online) ----------
+  const years = useMemo(() => (online ? yearsFromBatches() : YEARS), [online]);
+  const courseMeta = useMemo(() => (online ? coursesFromServer(dept.offerings) : COURSE_META), [online, dept.offerings]);
+  const teachersOnline = useMemo(
+    () => dept.faculty.map((f) => ({ id: f.id, name: f.name, designation: f.designation, email: f.email, phone: f.phone || '', status: f.status || 'active' })),
+    [dept.faculty]
+  );
+  const headId = online ? dept.faculty.find((f) => f.isHead)?.id : DEPARTMENT.headId;
+  const teacherIds = useMemo(() => new Set(teachersOnline.map((t) => t.id)), [teachersOnline]);
+
+  // The working copy as this device has it; saved to the server a moment
+  // after each change, one save at a time, based on the version it started from.
+  const server = dept.adminWorkspace;
+  const [ws, setWs] = useState(null); // { version, draft, submitted, suggestions, liveDuties }
+  const wsRef = useRef(null);
+  wsRef.current = ws;
+  const dirty = useRef(new Set());
+  const saving = useRef(false);
+  const timer = useRef(null);
+  const queue = useRef(Promise.resolve());
+
+  const fromServer = (w) => ({
+    version: w?.version || 0,
+    draft: w?.draft || null,
+    submitted: { ...(w?.submitted || {}) },
+    suggestions: w?.suggestions || [],
+    liveDuties: w?.liveDuties || null,
+  });
+
+  // Take the server's copy when it is newer and nothing here is waiting to be saved.
   useEffect(() => {
+    if (!online) {
+      if (wsRef.current) setWs(null);
+      return;
+    }
+    const cur = wsRef.current;
+    if (!cur || ((server?.version || 0) > cur.version && !dirty.current.size && !saving.current)) setWs(fromServer(server));
+  }, [online, server]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const liveOnline = useMemo(() => {
+    if (!online) return null;
+    const live = liveFromServer({ courses: courseMeta, offerings: dept.offerings, years, liveDuties: ws?.liveDuties, coordinatorId: dept.coordinatorId });
+    return { ...live, duties: live.duties.map((d) => (d.teacherId && !teacherIds.has(d.teacherId) ? { ...d, teacherId: null } : d)) };
+  }, [online, courseMeta, dept.offerings, years, ws?.liveDuties, dept.coordinatorId, teacherIds]);
+
+  const draftOnline = useMemo(() => {
+    if (!online || !liveOnline) return null;
+    const d = cleanDraft(ws?.draft, liveOnline, teacherIds);
+    return { ...d, duties: withCoordinator(d.duties, dept.coordinatorId) };
+  }, [online, liveOnline, ws?.draft, teacherIds, dept.coordinatorId]);
+
+  const runSave = useCallback(() => {
+    queue.current = queue.current.then(async () => {
+      if (!dirty.current.size || !wsRef.current) return;
+      const keys = [...dirty.current];
+      dirty.current.clear();
+      saving.current = true;
+      const cur = wsRef.current;
+      const payload = { version: cur.version };
+      keys.forEach((k) => { payload[k] = cur[k]; });
+      if (role !== 'admin') delete payload.liveDuties;
+      try {
+        const w = await dept.saveAdminWorkspace(payload);
+        setWs((prev) => (prev ? { ...prev, version: w.version } : fromServer(w)));
+        wsRef.current = { ...wsRef.current, version: w.version };
+      } catch (e) {
+        // 409: someone else saved first; their copy is shown (the banner says why).
+        if (e.status === 409 && e.body?.workspace) {
+          dirty.current.clear();
+          setWs(fromServer(e.body.workspace));
+        } else {
+          keys.forEach((k) => dirty.current.add(k)); // try again with the next change
+        }
+      } finally {
+        saving.current = false;
+      }
+    });
+    return queue.current;
+  }, [dept, role]);
+
+  // The stored draft, minus removed teachers / courses no longer running.
+  const cleanRef = useRef(null);
+  cleanRef.current = (raw) => {
+    const d = cleanDraft(raw, liveOnline, teacherIds);
+    return { ...d, duties: withCoordinator(d.duties, dept.coordinatorId) };
+  };
+
+  const change = useCallback((key, fn) => {
+    setWs((prev) => {
+      const base = prev || fromServer(server);
+      const current = key === 'draft' ? cleanRef.current(base.draft) : base[key];
+      const next = typeof fn === 'function' ? fn(current) : fn;
+      return { ...base, [key]: next };
+    });
+    dirty.current.add(key);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(runSave, 400);
+  }, [server, runSave]);
+
+  // Head approves: the new approved data goes into the offerings, together
+  // with the rest of the working copy, in one request.
+  const applyLive = useCallback(async (newLive, changedCourseIds, { submitted } = {}) => {
+    clearTimeout(timer.current);
+    await queue.current;
+    const cur = wsRef.current || fromServer(server);
+    const byId = Object.fromEntries(courseMeta.map((c) => [c.id, c]));
+    const next = { ...cur, submitted: submitted || cur.submitted, liveDuties: newLive.duties };
+    dirty.current.clear();
+    saving.current = true;
+    try {
+      const res = await dept.applyAdminChanges({
+        version: cur.version,
+        offerings: offeringPayloads(newLive, changedCourseIds, byId),
+        workspace: { draft: next.draft, submitted: next.submitted, suggestions: next.suggestions, liveDuties: next.liveDuties },
+      });
+      setWs(fromServer(res.workspace));
+      return true;
+    } catch (e) {
+      if (e.status === 409 && e.body?.workspace) setWs(fromServer(e.body.workspace));
+      return false;
+    } finally {
+      saving.current = false;
+    }
+  }, [dept, server, courseMeta]);
+
+  // Forget "sent" marks for changes that no longer exist.
+  const live = online ? liveOnline : liveDemo;
+  const draft = online ? draftOnline : draftDemo;
+  const submitted = online ? ws?.submitted || {} : submittedDemo;
+  useEffect(() => {
+    if (!live || !draft) return;
     const keys = new Set(computeChanges(live, draft).map((c) => c.key));
-    setSubmitted((prev) => {
-      const stale = Object.keys(prev).filter((k) => !keys.has(k));
-      if (!stale.length) return prev;
+    const stale = Object.keys(submitted).filter((k) => !keys.has(k));
+    if (!stale.length) return;
+    const drop = (prev) => {
       const next = { ...prev };
       stale.forEach((k) => delete next[k]);
       return next;
-    });
-  }, [live, draft]);
+    };
+    if (online) change('submitted', drop);
+    else setSubmittedDemo(drop);
+  }, [live, draft]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const value = {
-    teachers, setTeachers, live, setLive, draft, setDraft, submitted, setSubmitted,
-    suggestions, setSuggestions, checklist, setChecklist, notices, setNotices,
-    settings, setSettings, activity, log,
-  };
+  const running = useMemo(() => runningCourses(courseMeta, years), [courseMeta, years]);
+  const checklist = useMemo(
+    () => (online ? { ...initialChecklist(running), ...checklistState } : checklistState),
+    [online, running, checklistState]
+  );
+
+  const value = online
+    ? {
+      online: true,
+      ready: !!liveOnline && !!draftOnline,
+      years, courseMeta, headId,
+      teachers: teachersOnline,
+      setTeachers: () => {},
+      live: liveOnline,
+      setLive: () => {},
+      applyLive,
+      draft: draftOnline,
+      setDraft: (fn) => change('draft', fn),
+      submitted,
+      setSubmitted: (fn) => change('submitted', fn),
+      suggestions: ws?.suggestions || [],
+      setSuggestions: (fn) => change('suggestions', fn),
+      setLiveDuties: (fn) => change('liveDuties', fn),
+      checklist, setChecklist, notices, setNotices, settings, setSettings,
+      activity: activity.filter((a) => !a.id.match(/^a[0-2]$/)), log,
+      dept,
+    }
+    : {
+      online: false,
+      ready: true,
+      years, courseMeta, headId,
+      teachers: teachersDemo, setTeachers: setTeachersDemo,
+      live: liveDemo, setLive: setLiveDemo,
+      draft: draftDemo, setDraft: setDraftDemo,
+      submitted: submittedDemo, setSubmitted: setSubmittedDemo,
+      suggestions: suggestionsDemo, setSuggestions: setSuggestionsDemo,
+      checklist, setChecklist, notices, setNotices, settings, setSettings, activity, log,
+    };
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 
@@ -169,9 +362,12 @@ export function PortalProvider({ role, onLogout, children }) {
   const src = role === 'coordinator' ? st.draft : st.live;
 
   const teachersById = useMemo(() => Object.fromEntries(st.teachers.map((t) => [t.id, t])), [st.teachers]);
-  const courses = useMemo(() => withAssign(src.assign), [src.assign]);
+  const YRS = st.years;
+  const metaById = useMemo(() => Object.fromEntries(st.courseMeta.map((c) => [c.id, c])), [st.courseMeta]);
+  const withAssign = useCallback((assign) => st.courseMeta.map((c) => ({ ...c, assign: assign[c.id] || EMPTY })), [st.courseMeta]);
+  const courses = useMemo(() => withAssign(src.assign), [src.assign, withAssign]);
   const coursesById = useMemo(() => Object.fromEntries(courses.map((c) => [c.id, c])), [courses]);
-  const running = useMemo(() => runningCourses(courses, YEARS), [courses]);
+  const running = useMemo(() => runningCourses(courses, YRS), [courses, YRS]);
   const routines = src.routines;
   const duties = src.duties;
   const clashes = useMemo(() => findClashes(routines, coursesById), [routines, coursesById]);
@@ -185,7 +381,7 @@ export function PortalProvider({ role, onLogout, children }) {
   const draftClashIds = useMemo(() => {
     const byId = Object.fromEntries(withAssign(st.draft.assign).map((c) => [c.id, c]));
     return new Set(findClashes(st.draft.routines, byId).flatMap((c) => c.slots.map((x) => x.id)));
-  }, [st.draft]);
+  }, [st.draft, withAssign]);
 
   const changes = useMemo(
     () => computeChanges(st.live, st.draft).map((c) => ({ ...c, submitted: !!st.submitted[c.key], sentAt: st.submitted[c.key] })),
@@ -205,7 +401,7 @@ export function PortalProvider({ role, onLogout, children }) {
   const openSuggestions = st.suggestions.filter((s) => s.status === 'open');
   const suggestionsFor = (target) => openSuggestions.filter((s) => sameTarget(s.target, target));
 
-  const headTeacher = teachersById[DEPARTMENT.headId];
+  const headTeacher = teachersById[st.headId];
   const coordDuty = st.live.duties.find((d) => d.type === 'routine' && d.teacherId);
   const coordinatorTeacher = coordDuty ? teachersById[coordDuty.teacherId] : null;
   const me = role === 'head' ? headTeacher : coordinatorTeacher;
@@ -216,8 +412,15 @@ export function PortalProvider({ role, onLogout, children }) {
   const sectionsText = (secs) => (secs.length === 2 ? 'Sections A and B' : `Section ${secs[0]}`);
   const dutyLabel = (d) => DUTY_TYPES.find((x) => x.key === d?.type)?.label;
 
+  // Online: a refused request already shows its reason in the app's banner.
+  const quiet = (p) => Promise.resolve(p).catch(() => null);
+
   // ---------- teachers (head) ----------
   const addTeacher = ({ name, email, phone, designation }) => {
+    if (st.online) {
+      quiet(st.dept.addTeacher({ name, email, phone, designation })).then((res) => res && log(`Added teacher ${name.trim()}`));
+      return null;
+    }
     const t = { id: uid('t'), name: name.trim(), email: email.trim(), phone: (phone || '').trim(), designation, status: 'active' };
     st.setTeachers((prev) => [...prev, t]);
     log(`Added teacher ${t.name}`);
@@ -225,6 +428,14 @@ export function PortalProvider({ role, onLogout, children }) {
   };
 
   const updateTeacher = (id, patch) => {
+    if (st.online) {
+      quiet(st.dept.updateTeacher(id, patch)).then((res) => {
+        if (!res) return;
+        if (patch.status) log(`Marked ${nameOf(id)} as ${patch.status === 'leave' ? 'on leave' : 'active'}`);
+        else log(`Updated details of ${patch.name || nameOf(id)}`);
+      });
+      return;
+    }
     st.setTeachers((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
     if (patch.status) log(`Marked ${nameOf(id)} as ${patch.status === 'leave' ? 'on leave' : 'active'}`);
     else log(`Updated details of ${patch.name || nameOf(id)}`);
@@ -232,6 +443,16 @@ export function PortalProvider({ role, onLogout, children }) {
 
   const removeTeacher = (id) => {
     const name = nameOf(id);
+    if (st.online) {
+      // The server takes them off their courses (approved data); the working
+      // copy drops them when it is next compared with the teacher list.
+      quiet(st.dept.removeTeacher(id)).then((res) => {
+        if (res === null) return;
+        st.setDraft((d) => d);
+        log(`Removed teacher ${name}; their courses and duties are now unassigned`);
+      });
+      return;
+    }
     const strip = (data) => ({
       ...data,
       assign: Object.fromEntries(
@@ -301,7 +522,7 @@ export function PortalProvider({ role, onLogout, children }) {
   };
 
   const redraftRoutine = (year) => {
-    const { routines: drafted, unplaced } = generateRoutines(withAssign(st.draft.assign), YEARS, { onlyYear: year, keep: st.draft.routines });
+    const { routines: drafted, unplaced } = generateRoutines(withAssign(st.draft.assign), YRS, { onlyYear: year, keep: st.draft.routines });
     st.setDraft((d) => ({ ...d, routines: { ...d.routines, [year]: drafted[year] } }));
     log(`Redrafted Year ${year} routine automatically`);
     return unplaced;
@@ -336,6 +557,15 @@ export function PortalProvider({ role, onLogout, children }) {
   // ---------- head reviews ----------
   const approveChanges = (list) => {
     if (!list.length) return;
+    if (st.online) {
+      const newLive = list.reduce((acc, c) => applyChange(acc, c, c.after), st.live);
+      const sent = { ...st.submitted };
+      list.forEach((c) => delete sent[c.key]);
+      return st.applyLive(newLive, coursesOfChanges(list), { submitted: sent }).then((ok) => {
+        if (ok) log(`Approved ${list.length} change${list.length > 1 ? 's' : ''} from the coordinator`);
+        return ok;
+      });
+    }
     st.setLive((l) => list.reduce((acc, c) => applyChange(acc, c, c.after), l));
     st.setSubmitted((prev) => {
       const next = { ...prev };
@@ -364,6 +594,13 @@ export function PortalProvider({ role, onLogout, children }) {
   // Head picks the course and routine coordinator. Applies to the approved
   // data and the coordinator's working copy at once; no approval step.
   const setCoordinator = (teacherId) => {
+    if (st.online) {
+      quiet(teacherId ? st.dept.setCoordinator(teacherId) : null).then((res) => {
+        if (teacherId && res === null) return;
+        log(teacherId ? `Made ${nameOf(teacherId)} the course and routine coordinator` : 'Left the coordinator post vacant');
+      });
+      return;
+    }
     const apply = (data) => {
       const existing = data.duties.find((d) => d.type === 'routine');
       if (existing) return { ...data, duties: data.duties.map((d) => (d.id === existing.id ? { ...d, teacherId } : d)) };
@@ -422,7 +659,8 @@ export function PortalProvider({ role, onLogout, children }) {
 
   const value = {
     role, actor, me, headTeacher, coordinatorTeacher,
-    years: YEARS,
+    years: YRS,
+    online: st.online,
     teachers: st.teachers, teachersById, addTeacher, updateTeacher, removeTeacher, loads,
     courses, coursesById, running, setCourseAssign, assignTeacherToCourse,
     duties, addDuty, setDutyTeacher, removeDuty, setCoordinator,
