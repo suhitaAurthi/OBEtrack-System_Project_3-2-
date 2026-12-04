@@ -1,5 +1,5 @@
 {
-  "source": "Department of CSE, KUET: Contact Number & Email Address (update 10/10/2024). Designation only where the list gives one (Prof. = Professor); the rest stay empty until the department confirms them. Dr. Md. Abdul Awal, Nabil Fayyaz Sadi, Waliul Islam Sumon, Sadia Islam and Ehsanul Karim (not on that list): as supplied on 04/12/2026.",
+  "source": "Department of CSE, KUET: Contact Number & Email Address (update 10/10/2024). Designations: Prof. on the list = Professor; the others as supplied on 04/12/2026. Dr. Md. Abdul Awal, Nabil Fayyaz Sadi, Waliul Islam Sumon, Sadia Islam and Ehsanul Karim (not on that list): as supplied on 04/12/2026.",
   "teachers": [
     {
       "id": "alm",
@@ -24,48 +24,56 @@
     },
     {
       "id": "dd",
+      "designation": "Assistant Professor",
       "email": "dola.das@cse.kuet.ac.bd",
       "phone": "01679-502532",
       "office": "CSE 205"
     },
     {
       "id": "ksa",
+      "designation": "Assistant Professor",
       "email": "saeed.alam@cse.kuet.ac.bd",
       "phone": "01711-010136",
       "office": "CSE 216"
     },
     {
       "id": "mri",
+      "designation": "Assistant Professor",
       "email": "repon@cse.kuet.ac.bd",
       "phone": "01521-427885",
       "office": "CSE 222"
     },
     {
       "id": "nhs",
+      "designation": "Assistant Professor",
       "email": "shawon@cse.kuet.ac.bd",
       "phone": "01609-810194",
       "office": "CSE 301(D)"
     },
     {
       "id": "bs",
+      "designation": "Assistant Professor",
       "email": "badiuzzaman@cse.kuet.ac.bd",
       "phone": "01521-402506",
       "office": "CSE 303"
     },
     {
       "id": "kfi",
+      "designation": "Lecturer",
       "email": "isha@cse.kuet.ac.bd",
       "phone": "01910-121394",
       "office": "CSE 213"
     },
     {
       "id": "sa",
+      "designation": "Assistant Professor",
       "email": "safinahmmed@cse.kuet.ac.bd",
       "phone": "01533-635763",
       "office": "CSE 301(D)"
     },
     {
       "id": "tr",
+      "designation": "Lecturer",
       "email": "tajmilur.jsr@gmail.com",
       "phone": "01781-954062",
       "office": "CSE 303"
