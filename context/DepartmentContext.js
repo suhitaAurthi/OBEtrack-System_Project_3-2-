@@ -28,13 +28,15 @@ import {
   SEED_FACULTY,
   SEED_OFFERINGS,
   isLive,
+  setBatches,
   setFaculty,
   setOfferings,
+  setServerStudents,
 } from '../data/attendanceData';
 import { clearRosterCache, getRoster } from '../utils/attendance';
 import { bookIdFor, newBook, seedDemoBooks } from '../utils/obeBook';
 import { feedbackKey, seedFeedback } from '../utils/feedback';
-import { seedProjectMarks } from '../utils/projects';
+import { seedProjectMarks, setServerTeams } from '../utils/projects';
 import { STORAGE_KEYS, keysWithPrefix, loadJson, loadMany, removeKeys, saveJson, saveMany } from '../utils/storage';
 import { nowLocalISO } from '../utils/dates';
 import * as API from '../utils/api';
@@ -254,6 +256,12 @@ export function DepartmentProvider({ children }) {
     });
     serverBooks.current = bases;
     DEFAULT_BOOKS.clear();
+    // the real batches, students and project teams (rosters are built from them)
+    setBatches(data.batches);
+    setServerStudents(data.students || []);
+    setServerTeams(data.projectTeams || []);
+    clearRosterCache();
+    BOOK_ROSTERS.clear();
     dispatch({
       type: 'HYDRATE',
       state: {

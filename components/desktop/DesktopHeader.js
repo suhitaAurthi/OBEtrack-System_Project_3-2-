@@ -98,7 +98,7 @@ export default function DesktopHeader({ navigation, route, options, back }) {
           </View>
           <View>
             <Text style={s.name} numberOfLines={1}>{teacher ? teacher.name : ''}</Text>
-            <Text style={s.role} numberOfLines={1}>{teacher ? teacher.designation : ''}</Text>
+            <Text style={s.role} numberOfLines={1}>{teacher ? teacher.designation || '' : ''}</Text>
           </View>
         </Pressable>
         {menu ? (

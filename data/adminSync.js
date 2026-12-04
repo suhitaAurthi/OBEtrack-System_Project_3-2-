@@ -136,17 +136,27 @@ export function liveFromServer({ courses, offerings, years, liveDuties, coordina
       routines[c.year][section].push(slot);
     });
   });
-  return { assign, routines, duties: withCoordinator(liveDuties || defaultDuties(years), coordinatorId) };
+  return { assign, routines, duties: withCoordinator(liveDuties || defaultDuties(years, labsFromOfferings(offerings)), coordinatorId) };
+}
+
+// The labs (rooms) the department's lab classes are held in, from the routines.
+export function labsFromOfferings(offerings) {
+  const set = new Set();
+  offerings.forEach((o) => {
+    if (o.archived || o.type !== 'lab') return;
+    (o.routine || []).forEach((e) => e.room && set.add(e.room));
+  });
+  return [...set].sort();
 }
 
 // Duties until the head has saved any: the usual posts, nobody in them yet.
-export function defaultDuties(years) {
+export function defaultDuties(years, labs = LABS) {
   const out = [];
   years.forEach((y) => out.push({ id: `advisor-${y.year}`, type: 'advisor', scope: y.label, teacherId: null }));
   years.forEach((y) => out.push({ id: `exam-${y.year}`, type: 'exam', scope: y.label, teacherId: null }));
   out.push({ id: 'obe', type: 'obe', scope: 'Department', teacherId: null });
   out.push({ id: 'd_coordinator', type: 'routine', scope: 'Department', teacherId: null });
-  LABS.forEach((lab, i) => out.push({ id: `lab-${i + 1}`, type: 'labIncharge', scope: lab, teacherId: null }));
+  labs.forEach((lab, i) => out.push({ id: `lab-${i + 1}`, type: 'labIncharge', scope: lab, teacherId: null }));
   return out.filter((d) => DUTY_TYPES.some((t) => t.key === d.type));
 }
 

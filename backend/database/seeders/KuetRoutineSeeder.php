@@ -20,11 +20,12 @@ use Illuminate\Support\Facades\Hash;
  *
  * Safe to run again. Teachers are added or updated by their initials
  * (login = initials in lower case, the demo teacher password until they
- * change it; e-mails are placeholders to replace). 2K22's current offering
+ * change it). Designation and e-mail stay empty until the head fills them
+ * in; values already entered are never overwritten. 2K22's current offering
  * of each course is updated in place, so marks already entered stay with
- * the course; missing ones are created. Nothing else is touched, except
- * that Kazi Saeed Alam (the course coordinator on the sheet) becomes the
- * coordinator.
+ * the course; missing ones are created. Kazi Saeed Alam (the course
+ * coordinator on the sheet) becomes the coordinator and Prof. Dr.
+ * Al-Mahmud (the head who signed it) the head of the department.
  */
 class KuetRoutineSeeder extends Seeder
 {
@@ -35,19 +36,28 @@ class KuetRoutineSeeder extends Seeder
         $password = Hash::make(config('obe.demo.teacher_password'));
 
         DB::transaction(function () use ($d, $days, $password) {
-            foreach ($d['teachers'] as $t) {
+            $people = $d['teachers'];
+            if (! empty($d['head'])) $people[] = $d['head'] + ['isHead' => true];
+            foreach ($people as $t) {
                 $existing = Teacher::find($t['id']);
                 Teacher::updateOrCreate(['id' => $t['id']], [
                     'name' => $t['name'],
-                    'designation' => $existing->designation ?? 'Faculty member',
-                    'email' => $existing->email ?? $t['id'] . '@cse.kuet.ac.bd',
+                    'designation' => $existing->designation ?? null,
+                    'email' => $existing->email ?? null,
                     'phone' => $existing->phone ?? null,
                     'username' => $t['id'],
                     'status' => $existing->status ?? 'active',
                 ]);
                 $u = User::where('username', $t['id'])->first();
                 if ($u) $u->update(['name' => $t['name'], 'role' => 'teacher', 'teacher_id' => $t['id']]);
-                else User::create(['name' => $t['name'], 'username' => $t['id'], 'role' => 'teacher', 'teacher_id' => $t['id'], 'email' => $t['id'] . '@cse.kuet.ac.bd', 'password' => $password]);
+                else User::create(['name' => $t['name'], 'username' => $t['id'], 'role' => 'teacher', 'teacher_id' => $t['id'], 'email' => null, 'password' => $password]);
+            }
+            // one head of the department: the one who signed the routine
+            if (! empty($d['head'])) {
+                Teacher::where('id', '!=', $d['head']['id'])->where('is_head', true)->update(['is_head' => false]);
+                Teacher::whereKey($d['head']['id'])->update(['is_head' => true]);
+                // the head's login acts as this teacher (their own courses, if any)
+                User::where('username', 'admin')->update(['teacher_id' => $d['head']['id'], 'name' => $d['head']['name']]);
             }
 
             foreach ($d['courses'] as $c) {

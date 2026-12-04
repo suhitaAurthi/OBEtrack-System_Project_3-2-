@@ -41,6 +41,7 @@ import {
   withCoordinator,
   sessionOfBatch,
   offeringFor,
+  labsFromOfferings,
 } from '../data/adminSync';
 import {
   YEARS,
@@ -51,6 +52,7 @@ import {
   INITIAL_NOTICES,
   DEFAULT_SETTINGS,
   DUTY_TYPES,
+  LABS,
   OBE_CHECKLIST,
   initialChecklist,
 } from '../data/mockData';
@@ -393,9 +395,9 @@ export function PortalProvider({ role, onLogout, children }) {
   const clashes = useMemo(() => findClashes(routines, coursesById), [routines, coursesById]);
   const loads = useMemo(() => {
     const out = {};
-    st.teachers.forEach((t) => (out[t.id] = teacherLoad(t.id, running)));
+    st.teachers.forEach((t) => (out[t.id] = teacherLoad(t.id, running, routines, coursesById)));
     return out;
-  }, [st.teachers, running]);
+  }, [st.teachers, running, routines, coursesById]);
 
   // Clashes the coordinator's working copy would have if everything were approved.
   const draftClashIds = useMemo(() => {
@@ -738,6 +740,8 @@ export function PortalProvider({ role, onLogout, children }) {
     teachers: st.teachers, teachersById, addTeacher, updateTeacher, removeTeacher, loads,
     courses, coursesById, running, setCourseAssign, assignTeacherToCourse,
     duties, addDuty, setDutyTeacher, removeDuty, setCoordinator,
+    // labs for lab-in-charge duties: online, the rooms of the real lab classes
+    labs: st.online ? labsFromOfferings(st.dept.offerings) : LABS,
     routines, clashes, saveSlot, removeSlot, redraftRoutine,
     liveRoutines: st.live.routines,
     draftClashIds,

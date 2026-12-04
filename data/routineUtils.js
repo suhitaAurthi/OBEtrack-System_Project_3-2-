@@ -258,17 +258,28 @@ export function clashesForCandidate(candidate, routines, coursesById, ignoreSlot
 }
 
 // Contact hours per week a teacher carries in the running term.
-export function teacherLoad(teacherId, running) {
+// Weekly contact hours of a teacher in the running term. With a routine,
+// each class period they take counts one hour (a lab is its periods; a
+// combined class the two teachers take in turns counts half to each).
+// A course with no classes in the routine yet counts its credit hours.
+export function teacherLoad(teacherId, running, routines, coursesById) {
   let hours = 0;
   const items = [];
+  const slots = routines && coursesById ? allSlots(routines, coursesById) : [];
   running.forEach((course) => {
     const sections = ['A', 'B'].filter((s) => (course.assign[s] || []).includes(teacherId));
-    if (sections.length) {
+    if (!sections.length) return;
+    items.push({ course, sections });
+    const classes = slots.filter((x) => x.courseId === course.id);
+    if (!classes.length) {
       hours += contactHours(course) * sections.length;
-      items.push({ course, sections });
+      return;
     }
+    classes.forEach((x) => {
+      if (x.teacherIds.includes(teacherId)) hours += slotLen(x) * (x.by === 'both' ? 0.5 : 1);
+    });
   });
-  return { hours, items };
+  return { hours: Math.round(hours * 10) / 10, items };
 }
 
 export function teacherWeek(teacherId, routines, coursesById) {

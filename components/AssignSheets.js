@@ -119,7 +119,7 @@ export function CourseTeachersSheet({ course, visible, onClose }) {
             selected={selected}
             onPress={() => toggle(t.id)}
             title={t.name}
-            subtitle={`${t.designation}, ${projected} h/week${isRunning && projected !== current ? ` (now ${current})` : ''}`}
+            subtitle={`${t.designation ? `${t.designation}, ` : ''}${projected} h/week${isRunning && projected !== current ? ` (now ${current})` : ''}`}
             right={
               t.status === 'leave' ? <Badge label="On leave" tone="warn" /> : over ? <Badge label="Over load" tone="bad" /> : null
             }
@@ -248,7 +248,7 @@ export function TeacherPickerSheet({ visible, title, subtitle, selectedId, onSel
           selected={selectedId === t.id}
           onPress={() => onSelect(t.id)}
           title={t.name}
-          subtitle={`${t.designation}, ${loads[t.id]?.hours || 0} h/week`}
+          subtitle={`${t.designation ? `${t.designation}, ` : ''}${loads[t.id]?.hours || 0} h/week`}
           right={t.status === 'leave' ? <Badge label="On leave" tone="warn" /> : null}
         />
       ))}

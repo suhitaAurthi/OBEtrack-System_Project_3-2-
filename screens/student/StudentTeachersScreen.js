@@ -18,7 +18,7 @@ export default function StudentTeachersScreen({ navigation }) {
           <Avatar name={t.name} size={46} />
           <View style={{ flex: 1, marginLeft: 12 }}>
             <Text style={s.name}>{t.name}</Text>
-            <Text style={s.sub}>{t.designation} · Dept. of CSE</Text>
+            <Text style={s.sub}>{[t.designation, 'Dept. of CSE'].filter(Boolean).join(' · ')}</Text>
             <Text style={s.teaches} numberOfLines={2}>
               {t.teaches.map((c) => c.code).join(' · ')}
             </Text>

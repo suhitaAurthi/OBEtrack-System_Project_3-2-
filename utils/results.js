@@ -17,9 +17,11 @@ import {
   OFFERINGS,
   RETAKE_STUDENTS,
   facultyById,
+  hasServerStudents,
   isLive,
   labGroupOfSerial,
   sectionOfSerial,
+  serverRolls,
   studentName,
 } from '../data/attendanceData';
 import { ATTENDANCE_MARK_SCALE, GRADE_SCALE, KIND_LABEL, PERFORMANCE_BANDS, PROJECT_COURSES } from '../data/studentData';
@@ -41,8 +43,11 @@ export function findStudent(rawRoll) {
   if (!/^\d{7}$/.test(roll)) return null;
   const serial = Number(roll.slice(4));
   const batch = BATCHES.find((b) => b.rollPrefix === roll.slice(0, 4));
-  const regular = batch && serial >= 1 && serial <= batch.size;
-  if (!regular && !RETAKE_STUDENTS[roll]) return null;
+  // online: a student the server knows (its list is the real one)
+  const regular = hasServerStudents()
+    ? Boolean(batch && (serverRolls(batch.id) || []).includes(roll))
+    : batch && serial >= 1 && serial <= batch.size;
+  if (!regular && !(hasServerStudents() ? studentName(roll) : RETAKE_STUDENTS[roll])) return null;
   return {
     roll,
     serial,

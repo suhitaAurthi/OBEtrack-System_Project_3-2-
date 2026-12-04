@@ -73,8 +73,8 @@ export default function TeacherDetailScreen({ route, navigation }) {
         <Avatar name={teacher.name} size={60} muted={teacher.status === 'leave'} />
         <View style={{ flex: 1, marginLeft: space.lg }}>
           <Text style={styles.name}>{teacher.name}</Text>
-          <Text style={styles.meta}>{teacher.designation}</Text>
-          <Text style={styles.meta}>{teacher.email}</Text>
+          <Text style={styles.meta}>{teacher.designation || 'Designation not entered yet'}</Text>
+          <Text style={styles.meta}>{teacher.email || 'No email yet'}</Text>
           <Text style={styles.meta}>{teacher.phone || 'No phone number yet'}</Text>
           {(isHead || isCoord) && (
             <View style={{ flexDirection: 'row', marginTop: 6 }}>

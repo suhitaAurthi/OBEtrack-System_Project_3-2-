@@ -56,7 +56,7 @@ export default function DesktopDashboardScreen({ navigation }) {
             <View style={{ flex: 1 }}>
               <Text style={s.kicker}>Teacher</Text>
               <Text style={s.name}>{teacher.name}</Text>
-              <Text style={s.designation}>{teacher.designation}</Text>
+              {teacher.designation ? <Text style={s.designation}>{teacher.designation}</Text> : null}
             </View>
             {teacher.isHead ? <Pill label="Head of department" color={C.violet} soft={C.violetSoft} /> : null}
           </View>

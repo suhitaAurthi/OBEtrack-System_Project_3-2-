@@ -4,6 +4,7 @@
   "session": "2024-2025",
   "year": 3,
   "term": 2,
+  "head": { "id": "alm", "name": "Prof. Dr. Al-Mahmud" },
   "coordinator": "ksa",
   "rooms": {
     "theory": { "A": { "main": "B-306", "star": "B-102" }, "B": { "main": "B-306", "star": "B-502" } },

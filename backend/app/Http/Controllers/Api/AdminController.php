@@ -76,7 +76,7 @@ class AdminController extends ApiController
         $data = $r->validate([
             'name' => 'sometimes|required|string|max:120',
             'designation' => 'sometimes|nullable|string|max:80',
-            'email' => ['sometimes', 'required', 'email', 'max:160', Rule::unique('teachers', 'email')->ignore($t->id)],
+            'email' => ['sometimes', 'nullable', 'email', 'max:160', Rule::unique('teachers', 'email')->ignore($t->id)],
             'phone' => 'sometimes|nullable|string|max:32',
             'status' => ['sometimes', Rule::in(['active', 'leave'])],
         ]);

@@ -2,12 +2,15 @@
 // Same look as the original admin screen: session / batch / term pickers,
 // view chips, then the graph picked from a dropdown. Real numbers from the
 // course books; reports download as Excel for BAETE / IEB files.
+// `embedded`: shown inside the head's OBE tab (no page title, course rows
+// don't open the teacher's course screen).
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { useDepartment } from '../../context/DepartmentContext';
 import { Screen, PageHeader, Button, Card, Chip, Label, Notice, SectionTitle, Select, C } from '../../components/ui';
 import { AttainmentChart } from '../../components/Charts';
 import { BATCHES, SESSIONS } from '../../data/attendanceData';
+import { sessionOfBatch } from '../../data/adminSync';
 import { POS, PEOS } from '../../data/curriculum';
 import { LEVELS } from '../../utils/obe';
 import { studentSeries } from '../../utils/obeBook';
@@ -28,10 +31,20 @@ const GRAPHS = [
 ];
 const r1 = (v) => (v == null ? '–' : (Math.round(v * 10) / 10).toString());
 
-export default function PerformanceScreen({ navigation }) {
+export default function PerformanceScreen({ navigation, embedded }) {
   const { offerings, bookFor, rosterFor, books } = useDepartment();
-  const [session, setSession] = useState(SESSIONS[0]);
-  const [batchId, setBatchId] = useState('2K22');
+  const [batchId, setBatchIdRaw] = useState('2K22');
+  const [chosenSession, setSession] = useState(null);
+  // Sessions that have approved courses; a batch opens on its own session.
+  const sessions = useMemo(() => {
+    const set = new Set(offerings.filter((o) => o.status === 'approved' && o.session).map((o) => o.session));
+    return set.size ? [...set].sort().reverse() : SESSIONS;
+  }, [offerings]);
+  const session = chosenSession || sessionOfBatch(batchId, offerings) || sessions[0];
+  const setBatchId = (id) => {
+    setBatchIdRaw(id);
+    setSession(null);
+  };
   const [lt, setLt] = useState(null); // 'y-t'
   const [viewMode, setViewMode] = useState('batch_total');
   const [courseId, setCourseId] = useState(null);
@@ -122,11 +135,11 @@ export default function PerformanceScreen({ navigation }) {
   };
 
   return (
-    <Screen>
-      <PageHeader title="CO / PO / PEO Attainment" />
+    <Wrap embedded={embedded}>
+      {!embedded && <PageHeader title="CO / PO / PEO Attainment" />}
 
       <Label style={{ marginTop: 0 }}>Session</Label>
-      <Select value={session} options={SESSIONS.map((s) => ({ value: s, label: s }))} onChange={setSession} title="Session" />
+      <Select value={session} options={sessions.map((x) => ({ value: x, label: x }))} onChange={setSession} title="Session" />
       <Label>Batch</Label>
       <Select value={batchId} options={BATCHES.map((b) => ({ value: b.id, label: `${b.id} · ${b.yearLabel}`, sub: `Now in Year-${b.year} Term-${b.term}` }))} onChange={setBatchId} title="Batch" />
       <Label>Term</Label>
@@ -176,7 +189,7 @@ export default function PerformanceScreen({ navigation }) {
           <SectionTitle>Courses</SectionTitle>
           <Card style={{ paddingVertical: 4 }}>
             {(needsCourse && course ? [course] : courses).map((c, i, arr) => (
-              <TouchableOpacity key={c.id} style={[s.row, i === arr.length - 1 && { borderBottomWidth: 0 }]} onPress={() => navigation.navigate('CourseAttainment', { offeringId: c.primary.id })}>
+              <TouchableOpacity key={c.id} style={[s.row, i === arr.length - 1 && { borderBottomWidth: 0 }]} disabled={embedded} onPress={() => navigation.navigate('CourseAttainment', { offeringId: c.primary.id })}>
                 <View style={{ flex: 1 }}>
                   <Text style={s.rowTitle}>{c.code}</Text>
                   <Text style={s.rowSub}>
@@ -184,7 +197,7 @@ export default function PerformanceScreen({ navigation }) {
                     {c.marked ? `${c.series.co.filter((x) => x.measured && x.value >= LEVELS[1].min).length} of ${c.series.co.filter((x) => x.measured).length} COs at KPI` : 'no marks yet'}
                   </Text>
                 </View>
-                <Text style={s.chev}>›</Text>
+                {!embedded && <Text style={s.chev}>›</Text>}
               </TouchableOpacity>
             ))}
           </Card>
@@ -206,11 +219,17 @@ export default function PerformanceScreen({ navigation }) {
           </Card>
         </>
       )}
-    </Screen>
+    </Wrap>
   );
 }
 
+function Wrap({ embedded, children }) {
+  if (!embedded) return <Screen>{children}</Screen>;
+  return <ScrollView contentContainerStyle={s.embedded} keyboardShouldPersistTaps="handled">{children}</ScrollView>;
+}
+
 const s = StyleSheet.create({
+  embedded: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 48 },
   viewModeWrap: { flexDirection: 'row', flexWrap: 'wrap' },
   note: { fontSize: 12, color: C.muted, marginTop: 8, lineHeight: 17 },
   body: { fontSize: 13, color: C.text, lineHeight: 19 },

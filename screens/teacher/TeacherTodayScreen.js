@@ -111,7 +111,7 @@ export default function TeacherTodayScreen({ navigation }) {
     <InkStatusArea />
     <ScrollView contentContainerStyle={s.container} refreshControl={online ? <RefreshControl refreshing={refreshing} onRefresh={refresh} /> : undefined}>
       <PortalBand
-        kicker={`${teacher.name}, ${teacher.designation}`}
+        kicker={[teacher.name, teacher.designation].filter(Boolean).join(', ')}
         title={greeting()}
         subtitle={formatLong(today)}
         onLogout={logout}

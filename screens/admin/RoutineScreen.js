@@ -287,7 +287,7 @@ export default function RoutineScreen({ route, navigation }) {
 }
 
 function SlotEditor({ draft, onClose }) {
-  const { years, routines, coursesById, teachersById, running, saveSlot, removeSlot } = useAdmin();
+  const { years, routines, coursesById, teachersById, running, saveSlot, removeSlot, online } = useAdmin();
   const [d, setD] = useState(draft);
   useEffect(() => setD(draft), [draft]);
   if (!d) return <Sheet visible={false} onClose={onClose} title="" />;
@@ -299,7 +299,8 @@ function SlotEditor({ draft, onClose }) {
   const issues = d.courseId ? clashesForCandidate(d, routines, coursesById, d.id) : [];
   const hasParts = course?.type === 'Theory' && course?.parts && course.parts.p1 && course.parts.p2 && course.parts.p1 !== course.parts.p2;
   // rooms already in the routine (the real ones: B-306, CSE-103 …) plus the usual list
-  const roomList = [...new Set([...Object.values(routines).flatMap((y) => [...(y.A || []), ...(y.B || [])]).map((x) => x.room), ...ROOMS, d.room].filter(Boolean))];
+  const roomList = [...new Set([...Object.values(routines).flatMap((y) => [...(y.A || []), ...(y.B || [])]).map((x) => x.room), ...(online ? [] : ROOMS), d.room].filter(Boolean))];
+  // online: only rooms the department's routines use (no sample room names)
 
   const pickCourse = (co) => {
     setD((prev) => ({
