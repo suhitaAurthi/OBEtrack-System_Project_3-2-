@@ -16,8 +16,10 @@ use Illuminate\Support\Facades\Hash;
  *
  * The file has one student per line: roll, name (a header line is skipped;
  * Excel → Save As → CSV works). Rolls must belong to the batch (2K22 →
- * 2207xxx). Existing students are updated, new ones added with a login
- * (username = roll, the default student password). Section and lab group
+ * 2207xxx). Existing students are updated, new ones added with a login:
+ * username = roll, password = "student" + the roll's last three digits
+ * (2207021 → student021). Existing logins keep their password; set them
+ * with php artisan obe:student-passwords 2K22. Section and lab group
  * follow the roll (Section A = 001-060, A1 = 001-030 …, config/obe.php).
  * With --replace, students of the batch who are not in the file are removed.
  */
@@ -68,14 +70,13 @@ class ImportStudents extends Command
             return self::FAILURE;
         }
 
-        $password = Hash::make(config('obe.demo.student_password'));
         $removed = 0;
-        DB::transaction(function () use ($batch, $rows, $password, &$removed) {
+        DB::transaction(function () use ($batch, $rows, &$removed) {
             foreach ($rows as $roll => $name) {
                 DB::table('students')->updateOrInsert(['roll' => (string) $roll], ['name' => $name, 'batch_id' => $batch->id]);
                 $u = User::where('username', (string) $roll)->first();
                 if ($u) $u->update(['name' => $name, 'role' => 'student', 'roll' => (string) $roll]);
-                else User::create(['name' => $name, 'username' => (string) $roll, 'role' => 'student', 'roll' => (string) $roll, 'password' => $password]);
+                else User::create(['name' => $name, 'username' => (string) $roll, 'role' => 'student', 'roll' => (string) $roll, 'password' => Hash::make(StudentPasswords::passwordOf((string) $roll))]);
             }
             if ($this->option('replace')) {
                 $gone = DB::table('students')->where('batch_id', $batch->id)->whereNotIn('roll', array_map('strval', array_keys($rows)))->pluck('roll');
@@ -87,7 +88,7 @@ class ImportStudents extends Command
         });
         Roster::flush();
         $this->info(count($rows) . " students imported into {$batch->id}" . ($removed ? ", {$removed} removed" : '') . ". The batch now has {$batch->size}.");
-        $this->line('They sign in with their roll and the default student password.');
+        $this->line('New students sign in with their roll and "student" + the last three digits (2207021 → student021).');
         return self::SUCCESS;
     }
 }
