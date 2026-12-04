@@ -1,9 +1,11 @@
 // Charts.js — the attainment bar chart used by every portal (CO / PO / PEO).
 // One series, one axis (0–100 %), a dashed target line, value on each bar.
-// Tap a bar to read its details under the chart.
+// Tap a bar to read its details under the chart. The tap targets are plain
+// views over the drawing: an onPress on an SVG shape makes React on the web
+// warn about responder props it doesn't know.
 import React, { useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import Svg, { Line, Path, Rect, Text as SvgText } from 'react-native-svg';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
+import Svg, { Line, Path, Text as SvgText } from 'react-native-svg';
 import { C } from '../theme';
 
 const fmt = (v) => (v == null ? '–' : `${Math.round(v * 10) / 10}`);
@@ -59,8 +61,6 @@ export function AttainmentChart({ data, target, targetLabel, height = 190, unit 
                   <SvgText x={cx} y={height - 8} fontSize={small ? 8.5 : 10.5} fill={picked === i ? C.ink : C.muted} fontWeight={picked === i ? '700' : '400'} textAnchor="middle">
                     {small ? d.label.replace('PO(', '').replace(')', '') : d.label}
                   </SvgText>
-                  {/* tap target wider than the bar */}
-                  <Rect x={padL + slot * i} y={padT} width={slot} height={plotH + padB} fill="transparent" onPress={() => setPicked(picked === i ? null : i)} />
                 </React.Fragment>
               );
             })}
@@ -69,6 +69,17 @@ export function AttainmentChart({ data, target, targetLabel, height = 190, unit 
             )}
           </Svg>
         )}
+        {/* tap targets, one per bar, wider than the bar */}
+        {width > 0 &&
+          data.map((d, i) => (
+            <Pressable
+              key={d.label}
+              accessibilityRole="button"
+              accessibilityLabel={`${d.label} ${d.measured !== false && d.value != null ? `${fmt(d.value)}${unit}` : 'not measured'}`}
+              onPress={() => setPicked(picked === i ? null : i)}
+              style={{ position: 'absolute', left: padL + slot * i, top: padT, width: slot, height: plotH + padB }}
+            />
+          ))}
       </View>
       {target != null && (
         <View style={s.legendRow}>

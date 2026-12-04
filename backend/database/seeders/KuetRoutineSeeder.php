@@ -63,11 +63,29 @@ class KuetRoutineSeeder extends Seeder
             $contacts = json_decode(file_get_contents(__DIR__ . '/teachers_cse_kuet.json'), true);
             foreach ($contacts['teachers'] as $c) {
                 $t = Teacher::find($c['id']);
+                if (! $t && ! empty($c['name'])) {
+                    // a faculty member who is not on this routine: add them too
+                    $t = Teacher::create(['id' => $c['id'], 'name' => $c['name'], 'username' => $c['id'], 'status' => 'active']);
+                    if (! User::where('username', $c['id'])->exists()) {
+                        User::create(['name' => $c['name'], 'username' => $c['id'], 'role' => 'teacher', 'teacher_id' => $c['id'], 'email' => null, 'password' => $password]);
+                    }
+                }
                 if (! $t) continue;
                 foreach (['designation', 'email', 'phone', 'office'] as $f) {
                     if (! empty($c[$f]) && empty($t->{$f})) $t->{$f} = $c[$f];
                 }
                 $t->save();
+            }
+
+            // people the department says are not to be listed as teachers: take
+            // them out again if an earlier run added them and they teach nothing
+            foreach ($contacts['notTeachers'] ?? [] as $id) {
+                $t = Teacher::find($id);
+                if (! $t) continue;
+                $teaches = Offering::all()->contains(fn ($o) => in_array($id, $o->teacher_ids ?? [], true));
+                if ($teaches) continue;
+                User::where('teacher_id', $id)->where('role', 'teacher')->delete();
+                $t->delete();
             }
 
             // one head of the department: the one who signed the routine
