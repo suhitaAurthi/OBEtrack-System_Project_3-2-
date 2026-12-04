@@ -1,17 +1,100 @@
 {
-  "source": "Department of CSE, KUET: Contact Number & Email Address (update 10/10/2024). Designation only where the list gives one (Prof. = Professor); the rest stay empty until the department confirms them.",
+  "source": "Department of CSE, KUET: Contact Number & Email Address (update 10/10/2024). Designation only where the list gives one (Prof. = Professor); the rest stay empty until the department confirms them. Dr. Md. Abdul Awal, Nabil Fayyaz Sadi, Waliul Islam Sumon, Sadia Islam and Ehsanul Karim (not on that list): as supplied on 04/12/2026.",
   "teachers": [
-    { "id": "alm", "designation": "Professor", "email": "mahmud@cse.kuet.ac.bd", "phone": "01723-593626", "office": "CSE 204" },
-    { "id": "mma", "designation": "Professor", "email": "hashem@cse.kuet.ac.bd", "phone": "01714-003949", "office": "CSE 223" },
-    { "id": "ah", "designation": "Professor", "email": "az@cse.kuet.ac.bd", "phone": "01714-087273", "office": "CSE 302" },
-    { "id": "dd", "email": "dola.das@cse.kuet.ac.bd", "phone": "01679-502532", "office": "CSE 205" },
-    { "id": "ksa", "email": "saeed.alam@cse.kuet.ac.bd", "phone": "01711-010136", "office": "CSE 216" },
-    { "id": "mri", "email": "repon@cse.kuet.ac.bd", "phone": "01521-427885", "office": "CSE 222" },
-    { "id": "nhs", "email": "shawon@cse.kuet.ac.bd", "phone": "01609-810194", "office": "CSE 301(D)" },
-    { "id": "bs", "email": "badiuzzaman@cse.kuet.ac.bd", "phone": "01521-402506", "office": "CSE 303" },
-    { "id": "kfi", "email": "isha@cse.kuet.ac.bd", "phone": "01910-121394", "office": "CSE 213" },
-    { "id": "sa", "email": "safinahmmed@cse.kuet.ac.bd", "phone": "01533-635763", "office": "CSE 301(D)" },
-    { "id": "tr", "email": "tajmilur.jsr@gmail.com", "phone": "01781-954062", "office": "CSE 303" }
-  ],
-  "notOnTheList": ["aaw", "nfs", "wis", "si", "ek"]
+    {
+      "id": "alm",
+      "designation": "Professor",
+      "email": "mahmud@cse.kuet.ac.bd",
+      "phone": "01723-593626",
+      "office": "CSE 204"
+    },
+    {
+      "id": "mma",
+      "designation": "Professor",
+      "email": "hashem@cse.kuet.ac.bd",
+      "phone": "01714-003949",
+      "office": "CSE 223"
+    },
+    {
+      "id": "ah",
+      "designation": "Professor",
+      "email": "az@cse.kuet.ac.bd",
+      "phone": "01714-087273",
+      "office": "CSE 302"
+    },
+    {
+      "id": "dd",
+      "email": "dola.das@cse.kuet.ac.bd",
+      "phone": "01679-502532",
+      "office": "CSE 205"
+    },
+    {
+      "id": "ksa",
+      "email": "saeed.alam@cse.kuet.ac.bd",
+      "phone": "01711-010136",
+      "office": "CSE 216"
+    },
+    {
+      "id": "mri",
+      "email": "repon@cse.kuet.ac.bd",
+      "phone": "01521-427885",
+      "office": "CSE 222"
+    },
+    {
+      "id": "nhs",
+      "email": "shawon@cse.kuet.ac.bd",
+      "phone": "01609-810194",
+      "office": "CSE 301(D)"
+    },
+    {
+      "id": "bs",
+      "email": "badiuzzaman@cse.kuet.ac.bd",
+      "phone": "01521-402506",
+      "office": "CSE 303"
+    },
+    {
+      "id": "kfi",
+      "email": "isha@cse.kuet.ac.bd",
+      "phone": "01910-121394",
+      "office": "CSE 213"
+    },
+    {
+      "id": "sa",
+      "email": "safinahmmed@cse.kuet.ac.bd",
+      "phone": "01533-635763",
+      "office": "CSE 301(D)"
+    },
+    {
+      "id": "tr",
+      "email": "tajmilur.jsr@gmail.com",
+      "phone": "01781-954062",
+      "office": "CSE 303"
+    },
+    {
+      "id": "aaw",
+      "designation": "Assistant Professor",
+      "email": "awal@cse.kuet.ac.bd",
+      "phone": "01815-940362"
+    },
+    {
+      "id": "nfs",
+      "designation": "Lecturer",
+      "email": "nfs@cse.kuet.ac.bd",
+      "phone": "01532-175616"
+    },
+    {
+      "id": "wis",
+      "designation": "Lecturer",
+      "email": "waliul@cse.kuet.ac.bd",
+      "phone": "01709-186979"
+    },
+    {
+      "id": "si",
+      "designation": "Lecturer"
+    },
+    {
+      "id": "ek",
+      "designation": "Lecturer"
+    }
+  ]
 }

@@ -84,9 +84,13 @@ class RemoveDemoData extends Command
             $real = DB::table('offerings')->where('batch_id', $batchId)->pluck('teacher_ids')
                 ->flatMap(fn ($ids) => json_decode($ids, true) ?: [])->unique()->values();
             $real = $real->merge(DB::table('teachers')->where('is_head', true)->pluck('id'))->unique();
+            // (an address on the department's contact list is real even when it
+            // looks like the old made-up one, e.g. nfs@cse.kuet.ac.bd)
+            $listed = collect(json_decode(@file_get_contents(database_path('seeders/teachers_cse_kuet.json')), true)['teachers'] ?? [])
+                ->pluck('email', 'id');
             foreach (DB::table('teachers')->whereIn('id', $real)->get() as $t) {
                 $patch = [];
-                if ($t->email === "{$t->id}@cse.kuet.ac.bd") $patch['email'] = null;
+                if ($t->email === "{$t->id}@cse.kuet.ac.bd" && ($listed[$t->id] ?? null) !== $t->email) $patch['email'] = null;
                 if ($t->designation === 'Faculty member') $patch['designation'] = null;
                 if ($patch) DB::table('teachers')->where('id', $t->id)->update($patch);
                 DB::table('users')->where('teacher_id', $t->id)->where('email', "{$t->id}@cse.kuet.ac.bd")->update(['email' => null]);
