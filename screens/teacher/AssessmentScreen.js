@@ -93,7 +93,7 @@ export default function AssessmentScreen({ route, navigation }) {
 
   if (!cfg) {
     return (
-      <Screen>
+      <Screen refresh={false}>
         <Notice kind="info">This course has no {isSec || sheet === 'ct' || sheet === 'assign' ? 'theory' : 'sessional'} part in the curriculum.</Notice>
       </Screen>
     );
@@ -106,7 +106,7 @@ export default function AssessmentScreen({ route, navigation }) {
   const fixedEntered = (k) => roster.filter((st) => cfg.marks[st.roll] && cfg.marks[st.roll][k] != null).length;
 
   return (
-    <Screen>
+    <Screen refresh={false}>
       {/* ── sheet settings ───────────────────────────────────────────── */}
       {sheet === 'ct' && (
         <Card>

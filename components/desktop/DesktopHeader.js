@@ -86,12 +86,7 @@ export default function DesktopHeader({ navigation, route, options, back }) {
 
       <View style={s.right}>
         <SaveState />
-        {session ? (
-          <View style={s.session}>
-            <Text style={s.sessionLabel}>Session</Text>
-            <Text style={s.sessionValue}>{session}</Text>
-          </View>
-        ) : null}
+        {session ? <Text style={s.session}>Session {session}</Text> : null}
         <Pressable onPress={() => setMenu((m) => !m)} accessibilityRole="button" accessibilityLabel="Account menu" style={({ hovered }) => [s.who, hovered && s.whoHover]}>
           <View style={s.avatar}>
             <Text style={s.avatarText}>{initials(teacher && teacher.name) || '·'}</Text>
@@ -130,7 +125,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 28,
+    paddingHorizontal: 24,
     backgroundColor: C.card,
     borderBottomWidth: 1,
     borderBottomColor: C.line,
@@ -140,18 +135,16 @@ const s = StyleSheet.create({
   back: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingHorizontal: 8, borderRadius: 8, marginRight: 12, marginLeft: -8 },
   backHover: { backgroundColor: C.bg },
   backText: { fontSize: 14, fontWeight: '600', color: C.ink, marginLeft: 2 },
-  title: { fontSize: 20, fontWeight: '800', color: C.ink, letterSpacing: -0.2, flexShrink: 1 },
+  title: { fontSize: 20, fontWeight: '700', color: C.ink, flexShrink: 1 },
   right: { flexDirection: 'row', alignItems: 'center' },
   save: { flexDirection: 'row', alignItems: 'center', marginRight: 18 },
   saveDot: { width: 8, height: 8, borderRadius: 4, marginRight: 7 },
   saveText: { fontSize: 13, fontWeight: '700' },
-  session: { alignItems: 'flex-end', paddingRight: 18, marginRight: 14, borderRightWidth: 1, borderRightColor: C.line },
-  sessionLabel: { fontSize: 11, color: C.muted, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4 },
-  sessionValue: { fontSize: 14, color: C.ink, fontWeight: '700' },
+  session: { fontSize: 13, color: C.muted, marginRight: 16 },
   who: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingHorizontal: 8, borderRadius: 10, maxWidth: 280 },
   whoHover: { backgroundColor: C.bg },
-  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.navy, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
-  avatarText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
+  avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: C.blueSoft, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+  avatarText: { color: C.blue, fontWeight: '700', fontSize: 13 },
   name: { fontSize: 14, fontWeight: '700', color: C.ink },
   role: { fontSize: 12, color: C.muted },
   menu: {

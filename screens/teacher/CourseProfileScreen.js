@@ -38,7 +38,7 @@ export default function CourseProfileScreen({ route, navigation }) {
   const usedPos = PO_KEYS.map((_, po) => po).filter((po) => book.copo.some((row) => row[po]));
 
   return (
-    <Screen>
+    <Screen refresh={false}>
       <Text style={s.lead}>
         {offering.code} · {book.title}. Taken from the OBE curriculum (Section 21, Course Outcomes); the same profile is used for the theory course and its sessional.
       </Text>

@@ -13,8 +13,10 @@ import {
   Section, Row, Avatar, Badge, Segmented, Button, ProgressBar, TypeBadge, EmptyState,
 } from '../../components/headUi';
 import { colors, space } from '../../theme';
+import { usePullToRefresh } from '../../components/PullRefresh';
 
 export default function TeacherDetailScreen({ route, navigation }) {
+  const refreshControl = usePullToRefresh();
   const { teacherId } = route.params;
   const {
     teachersById, loads, settings, updateTeacher, removeTeacher, duties,
@@ -68,7 +70,7 @@ export default function TeacherDetailScreen({ route, navigation }) {
     );
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.paper }} contentContainerStyle={{ paddingBottom: space.xxl }}>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.paper }} refreshControl={refreshControl} contentContainerStyle={{ paddingBottom: space.xxl }}>
       <View style={styles.head}>
         <Avatar name={teacher.name} size={60} muted={teacher.status === 'leave'} />
         <View style={{ flex: 1, marginLeft: space.lg }}>

@@ -191,7 +191,7 @@ export function Badge({ label, tone = 'neutral' }) {
 }
 
 export function initials(name = '') {
-  const parts = name.replace(/^(Dr\.|Md\.)\s*/g, '').split(' ').filter(Boolean);
+  const parts = name.replace(/^(?:(?:Mr|Mrs|Ms|Dr|Prof|Md|Engr)\.?\s+)+/i, '').split(' ').filter(Boolean);
   return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase();
 }
 

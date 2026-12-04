@@ -14,8 +14,10 @@ import { Section, Row, Button, Badge } from '../../components/headUi';
 import { ChangeCard } from '../../components/Review';
 import MyTeaching from '../../components/MyTeaching';
 import { colors, space } from '../../theme';
+import { usePullToRefresh } from '../../components/PullRefresh';
 
 export default function CoordinatorHomeScreen({ navigation }) {
+  const refreshControl = usePullToRefresh();
   const ctx = useAdmin();
   const {
     me, headTeacher, openSuggestions, resolveSuggestion, unsent, pending, sendForApproval, discardChange,
@@ -86,7 +88,7 @@ export default function CoordinatorHomeScreen({ navigation }) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.paper }}>
       <SafeAreaView edges={['top']} style={{ backgroundColor: colors.ink }} />
-      <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} refreshControl={refreshControl}>
         <View style={styles.band}>
           <View style={styles.bandTop}>
             <Text style={styles.kicker} numberOfLines={1}>{me?.name || 'Coordinator'}, Course and routine coordinator</Text>

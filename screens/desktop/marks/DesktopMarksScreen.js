@@ -587,6 +587,8 @@ export default function DesktopMarksScreen({ route, navigation }) {
             </View>
             <Text style={s.meta}>{selected.title} · {courseLine(selected)} · {roster.length} students</Text>
           </View>
+        </View>
+        <View style={s.actions}>
           <Button small kind="secondary" title="Download Excel" loading={busy === 'export'} disabled={Boolean(busy) || Boolean(importing)} onPress={doExport} style={s.headBtn} />
           <Button small kind="secondary" title="Import Excel" loading={busy === 'import'} disabled={Boolean(busy) || Boolean(importing)} onPress={doImport} style={s.headBtn} />
           {target ? <Button small kind="secondary" title="Set up this sheet" onPress={() => go('Assessment', target.setup)} style={s.headBtn} /> : null}
@@ -658,7 +660,7 @@ const s = StyleSheet.create({
   split: { flex: 1, flexDirection: 'row', backgroundColor: C.bg },
   list: { width: 280, flexGrow: 0, borderRightWidth: 1, borderRightColor: C.line, backgroundColor: C.card },
   listPad: { padding: 14 },
-  listHead: { fontSize: 12, fontWeight: '700', color: C.muted, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8, marginLeft: 4 },
+  listHead: { fontSize: 13, fontWeight: '700', color: C.muted, marginBottom: 8, marginLeft: 4 },
   course: { padding: 12, borderRadius: 10, borderWidth: 1, borderColor: 'transparent', marginBottom: 6 },
   courseHover: { backgroundColor: C.bg },
   courseActive: { backgroundColor: C.blueFaint, borderColor: C.blueLine },
@@ -666,31 +668,31 @@ const s = StyleSheet.create({
   code: { fontSize: 15, fontWeight: '800', color: C.ink },
   courseTitle: { fontSize: 13, color: C.text, marginTop: 4 },
   meta: { fontSize: 12, color: C.muted, marginTop: 4 },
-  main: { flex: 1, padding: 20, paddingBottom: 12, minWidth: 0 },
-  // The buttons wrap under the course name when the window is narrow (1024 px).
-  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 },
-  headInfo: { flexGrow: 1, flexShrink: 1, flexBasis: 280, minWidth: 240, marginBottom: 4 },
-  headCode: { fontSize: 20, fontWeight: '800', color: C.ink },
+  main: { flex: 1, paddingHorizontal: 24, paddingTop: 20, paddingBottom: 12, minWidth: 0 },
+  head: { marginBottom: 12 },
+  headInfo: { minWidth: 0 },
+  headCode: { fontSize: 20, fontWeight: '700', color: C.ink },
   archived: { fontSize: 12, color: C.amber, fontWeight: '700' },
-  headBtn: { marginLeft: 8, marginBottom: 4 },
-  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
-  tab: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: C.line, backgroundColor: C.card },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
+  headBtn: {},
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
+  tab: { flexDirection: 'row', alignItems: 'center', height: 34, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: C.line, backgroundColor: C.card },
   tabOn: { borderColor: C.blue, backgroundColor: C.blueFaint },
   tabHover: { borderColor: C.lineStrong },
   tabText: { fontSize: 13, fontWeight: '700', color: C.ink },
   tabTextOn: { color: C.blue },
-  tabSub: { fontSize: 11, color: C.muted, marginLeft: 8 },
+  tabSub: { fontSize: 12, color: C.muted, marginLeft: 8 },
   tabSetup: { borderStyle: 'dashed', backgroundColor: 'transparent' },
   tabSetupText: { fontSize: 12, color: C.muted, fontWeight: '600' },
   editor: { flex: 1, minHeight: 0 },
-  toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', rowGap: 6, marginBottom: 6 },
+  toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', rowGap: 8, marginBottom: 8 },
   chips: { flexDirection: 'row', alignItems: 'center' },
-  search: { height: 34, width: 200, borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingHorizontal: 10, backgroundColor: C.card, color: C.ink, fontSize: 13, marginLeft: 6 },
+  search: { height: 36, width: 240, borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: 12, backgroundColor: C.card, color: C.ink, fontSize: 14, marginLeft: 8 },
   status: { fontSize: 13, fontWeight: '700', marginLeft: 12, flexShrink: 1, textAlign: 'right' },
   tbBtn: { marginLeft: 8 },
   subbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, minHeight: 28 },
-  subText: { fontSize: 12, color: C.muted },
-  keys: { fontSize: 11, color: C.faint, marginTop: 6 },
+  subText: { fontSize: 13, color: C.muted },
+  keys: { fontSize: 12, color: C.faint, marginTop: 8 },
   ask: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.amberFaint, borderWidth: 1, borderColor: C.amberSoft, borderRadius: 10, padding: 10, marginBottom: 8 },
   askText: { flex: 1, fontSize: 13, color: C.ink },
 });

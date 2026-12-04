@@ -11,8 +11,10 @@ import { ReviewSheet, ChangeBadge, HeadNotes } from '../components/Review';
 import { describeChange } from '../data/changes';
 import Icon from '../components/Icon';
 import { colors, space, radius } from '../theme';
+import { usePullToRefresh } from '../components/PullRefresh';
 
 export default function AssignCoursesScreen({ route }) {
+  const refreshControl = usePullToRefresh();
   const ctx = useAdmin();
   const { courses, years, teachersById, role, changesFor, coordinatorTeacher } = ctx;
   const isHead = role === 'head';
@@ -101,7 +103,7 @@ export default function AssignCoursesScreen({ route }) {
         <Chip small label={isHead ? 'Needs your approval' : 'Changed by you'} active={onlyChanged} onPress={() => setOnlyChanged(!onlyChanged)} />
       </View>
 
-      <SectionList
+      <SectionList refreshControl={refreshControl}
         sections={sections}
         keyExtractor={(item) => item.id}
         stickySectionHeadersEnabled={false}

@@ -6,13 +6,15 @@ import { Card, TypeBadge, Bar, Pill, C, STATUS_COLORS } from '../../components/t
 import { scoreColor, Empty } from '../../components/student/ui';
 import { facultyById } from '../../data/attendanceData';
 import { isRetakeIn } from '../../utils/results';
+import { usePullToRefresh } from '../../components/PullRefresh';
 
 export default function StudentCoursesScreen({ navigation }) {
+  const refreshControl = usePullToRefresh();
   const { student } = useStudent();
   const results = useMyResults();
 
   return (
-    <ScrollView contentContainerStyle={s.container}>
+    <ScrollView contentContainerStyle={s.container} refreshControl={refreshControl}>
       <Text style={s.lead}>Tap a course to see your class tests, lab work, attendance and overall result.</Text>
       {results.map((r) => {
         const o = r.offering;

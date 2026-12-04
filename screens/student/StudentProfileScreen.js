@@ -8,13 +8,15 @@ import { Avatar, InfoRow } from '../../components/student/ui';
 import { ATTENDANCE_RULES } from '../../data/attendanceData';
 import { ASSESSMENT_SCHEMES, CO_PASS_PCT } from '../../data/studentData';
 import { isRetakeIn } from '../../utils/results';
+import { usePullToRefresh } from '../../components/PullRefresh';
 
 export default function StudentProfileScreen() {
+  const refreshControl = usePullToRefresh();
   const { student, myOfferings, project, logout } = useStudent();
   const retakes = myOfferings.filter((o) => isRetakeIn(o, student.roll));
 
   return (
-    <ScrollView contentContainerStyle={s.container}>
+    <ScrollView contentContainerStyle={s.container} refreshControl={refreshControl}>
       <Card style={s.head}>
         <Avatar name={student.name} size={72} />
         <Text style={s.name}>{student.name}</Text>

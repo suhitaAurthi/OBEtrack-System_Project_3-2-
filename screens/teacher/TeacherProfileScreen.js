@@ -7,19 +7,21 @@ import { Card, Button, SectionTitle, C } from '../../components/ui';
 import FeedbackSummary from '../shared/FeedbackSummary';
 import { ATTENDANCE_RULES, WEEKDAY_NAMES } from '../../data/attendanceData';
 import { getGroupRoster, getRoster, shortGroup, periodLabel } from '../../utils/attendance';
+import { usePullToRefresh } from '../../components/PullRefresh';
 
 export default function TeacherProfileScreen() {
+  const refreshControl = usePullToRefresh();
   const { teacher, myOfferings, logout, fromAdmin } = useTeacher();
   const { feedback } = useDepartment();
   const initials = teacher.name
-    .replace(/^(Dr\.|Md\.)\s*/i, '')
+    .replace(/^(?:(?:Mr|Mrs|Ms|Dr|Prof|Md|Engr)\.?\s+)+/i, '')
     .split(' ')
     .map((w) => w[0])
     .slice(0, 2)
     .join('');
 
   return (
-    <ScrollView contentContainerStyle={s.container}>
+    <ScrollView contentContainerStyle={s.container} refreshControl={refreshControl}>
       <Card style={s.head}>
         <View style={s.avatar}>
           <Text style={s.avatarText}>{initials}</Text>

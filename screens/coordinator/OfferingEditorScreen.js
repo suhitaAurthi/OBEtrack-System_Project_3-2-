@@ -88,7 +88,7 @@ export default function OfferingEditorScreen({ route, navigation }) {
   const curr = draft.courseId ? CURRICULUM.find((c) => c.id === draft.courseId) : null;
 
   return (
-    <Screen>
+    <Screen refresh={false}>
       {existing && st && (
         <Notice kind={existing.status === 'approved' ? 'ok' : existing.status === 'changes' ? 'error' : 'warn'}>
           {st.label}

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import LoginScreen from './screens/LoginScreen';
@@ -15,6 +15,11 @@ import { DepartmentProvider } from './context/DepartmentContext';
 import { AttendanceProvider } from './context/AttendanceContext';
 import { setupNotificationHandling } from './utils/push';
 import { installWebConfirm } from './utils/webConfirm';
+import { C } from './theme';
+
+// Page colour behind every screen (also around the centred phone-width
+// pages of the desktop teacher portal).
+const NAV_THEME = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } };
 
 const Stack = createNativeStackNavigator();
 
@@ -34,7 +39,7 @@ export default function App() {
         <StoreProvider>
           <AttendanceProvider>
             <View style={{ flex: 1 }}>
-              <NavigationContainer>
+              <NavigationContainer theme={NAV_THEME}>
                 <StatusBar style="dark" />
                 <Stack.Navigator screenOptions={{ headerShown: false }}>
                   <Stack.Screen name="Login" component={LoginScreen} />

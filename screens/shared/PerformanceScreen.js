@@ -17,6 +17,7 @@ import { studentSeries } from '../../utils/obeBook';
 import { batchSummary, buildReportXlsx, coursesInScope, studentAcross, studentsInScope } from '../../utils/reports';
 import { exportWorkbook } from '../../utils/workbook';
 import { saveAndShare } from '../../utils/files';
+import { usePullToRefresh } from '../../components/PullRefresh';
 
 const VIEW_MODES = [
   { key: 'student_course', label: 'Per Student, Per Course' },
@@ -224,8 +225,9 @@ export default function PerformanceScreen({ navigation, embedded }) {
 }
 
 function Wrap({ embedded, children }) {
+  const refreshControl = usePullToRefresh();
   if (!embedded) return <Screen>{children}</Screen>;
-  return <ScrollView contentContainerStyle={s.embedded} keyboardShouldPersistTaps="handled">{children}</ScrollView>;
+  return <ScrollView contentContainerStyle={s.embedded} refreshControl={refreshControl} keyboardShouldPersistTaps="handled">{children}</ScrollView>;
 }
 
 const s = StyleSheet.create({

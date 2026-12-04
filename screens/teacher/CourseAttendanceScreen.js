@@ -30,8 +30,10 @@ import {
 } from '../../utils/attendance';
 import { addDays, daysBetween, formatShort, formatTime, relativeDay, todayISO } from '../../utils/dates';
 import { ATTENDANCE_RULES, facultyById, groupsFor, OFFERINGS } from '../../data/attendanceData';
+import { usePullToRefresh } from '../../components/PullRefresh';
 
 export default function CourseAttendanceScreen({ route, navigation }) {
+  const refreshControl = usePullToRefresh();
   const { offeringId } = route.params;
   const offering = OFFERINGS.find((o) => o.id === offeringId);
   const isLab = offering.type === 'lab';
@@ -318,7 +320,7 @@ export default function CourseAttendanceScreen({ route, navigation }) {
   };
 
   return (
-    <FlatList
+    <FlatList refreshControl={refreshControl}
       data={tab === 'days' ? days : students}
       keyExtractor={(item) => item.key || item.roll}
       renderItem={tab === 'days' ? renderDay : renderStudent}

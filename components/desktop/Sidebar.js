@@ -7,9 +7,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import Icon from '../Icon';
 import { C } from '../../theme';
 
-export const SIDEBAR_WIDTH = 240;
-// The action green, lightened so it reads on the navy sidebar.
-const ACCENT = '#4FB39A';
+export const SIDEBAR_WIDTH = 232;
 
 // key → label, icon, and the root page it opens.
 export const SECTIONS = [
@@ -70,8 +68,7 @@ function Item({ label, icon, active, disabled, onPress }) {
       accessibilityState={{ selected: active, disabled }}
       style={({ hovered }) => [s.item, active && s.itemActive, hovered && !active && !disabled && s.itemHover, disabled && s.itemDisabled]}
     >
-      <View style={[s.bar, active && s.barActive]} />
-      <Icon name={icon} size={19} color={active ? '#FFFFFF' : '#AEB8CC'} />
+      <Icon name={icon} size={19} color={active ? C.blue : C.muted} />
       <Text style={[s.itemText, active && s.itemTextActive]}>{label}</Text>
     </Pressable>
   );
@@ -104,20 +101,19 @@ export default function Sidebar({ active, onSelect, onLogout, logoutLabel = 'Log
   );
 }
 
+// Same look as the phone: white panel, hairline border, green when active.
 const s = StyleSheet.create({
-  side: { width: SIDEBAR_WIDTH, backgroundColor: C.navy, paddingVertical: 20 },
-  brand: { paddingHorizontal: 22, paddingBottom: 22, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)' },
-  kicker: { color: '#AEB8CC', fontSize: 12, fontWeight: '600', letterSpacing: 0.4 },
-  logo: { color: '#FFFFFF', fontSize: 24, fontWeight: '800', letterSpacing: -0.3, marginTop: 4 },
-  portal: { color: '#AEB8CC', fontSize: 13, marginTop: 2 },
-  nav: { flex: 1, paddingTop: 14 },
-  foot: { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', paddingTop: 10 },
-  item: { flexDirection: 'row', alignItems: 'center', height: 44, paddingRight: 16, marginVertical: 1 },
-  itemHover: { backgroundColor: 'rgba(255,255,255,0.05)' },
-  itemActive: { backgroundColor: 'rgba(255,255,255,0.10)' },
+  side: { width: SIDEBAR_WIDTH, backgroundColor: C.card, borderRightWidth: 1, borderRightColor: C.line, paddingVertical: 20 },
+  brand: { paddingHorizontal: 20, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: C.line },
+  kicker: { color: C.muted, fontSize: 12, lineHeight: 16 },
+  logo: { color: C.ink, fontSize: 22, fontWeight: '800', marginTop: 8 },
+  portal: { color: C.muted, fontSize: 13, marginTop: 2 },
+  nav: { flex: 1, paddingTop: 12, paddingHorizontal: 10 },
+  foot: { borderTopWidth: 1, borderTopColor: C.line, paddingTop: 10, paddingHorizontal: 10 },
+  item: { flexDirection: 'row', alignItems: 'center', height: 42, paddingHorizontal: 12, borderRadius: 10, marginVertical: 2 },
+  itemHover: { backgroundColor: C.bg },
+  itemActive: { backgroundColor: C.blueSoft },
   itemDisabled: { opacity: 0.4 },
-  bar: { width: 4, alignSelf: 'stretch', marginRight: 18, backgroundColor: 'transparent' },
-  barActive: { backgroundColor: ACCENT },
-  itemText: { color: '#D5DBE6', fontSize: 14, fontWeight: '600', marginLeft: 12 },
-  itemTextActive: { color: '#FFFFFF' },
+  itemText: { color: C.text, fontSize: 14, fontWeight: '600', marginLeft: 12 },
+  itemTextActive: { color: C.blue, fontWeight: '700' },
 });
