@@ -11,7 +11,8 @@
           "defaultChannel": "attendance"
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-sharing"
     ],
     "android": {
       "package": "bd.ac.kuet.cse.obetrack"
