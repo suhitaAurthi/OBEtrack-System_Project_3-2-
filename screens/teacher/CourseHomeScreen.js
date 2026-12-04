@@ -3,9 +3,9 @@
 // assessment (the sheets of the department workbook) and performance.
 import React, { useLayoutEffect, useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { useAttendance } from '../../context/AttendanceContext';
+import { useAttendance, useTeacher } from '../../context/AttendanceContext';
 import { useBook, useDepartment } from '../../context/DepartmentContext';
-import { Screen, Card, MenuRow, Notice, Pill, SectionTitle, TypeBadge, C } from '../../components/ui';
+import { Button, Screen, Card, MenuRow, Notice, Pill, SectionTitle, TypeBadge, C } from '../../components/ui';
 import { facultyById, offeringById } from '../../data/attendanceData';
 import { findCourse } from '../../data/curriculum';
 import { offeringSubtitle, summarizeOffering } from '../../utils/attendance';
@@ -31,7 +31,14 @@ function sheetStatus(book, sheet, cfg, pick) {
 export default function CourseHomeScreen({ route, navigation }) {
   const offering = offeringById(route.params.offeringId);
   const { sessionsFor } = useAttendance();
-  const { offerings } = useDepartment();
+  const { offerings, setOfferingParts } = useDepartment();
+  const me = useTeacher()?.teacher;
+  // KUET: the two teachers of a theory course decide who takes Part 1
+  // (term-final Section A) and Part 2 (Section B).
+  const ids = offering.teacherIds || [];
+  const parts = offering.type === 'theory' && ids.length >= 2 ? offering.parts || { p1: ids[0], p2: ids[1] } : null;
+  const canSwap = parts && !offering.archived && me && ids.includes(me.id);
+  const swapParts = () => setOfferingParts(offering.id, { p1: parts.p2, p2: parts.p1 }).catch(() => {});
   const { book, roster } = useBook(offering);
   const isLab = offering.type !== 'theory';
   const course = findCourse(offering.courseId);
@@ -65,6 +72,15 @@ export default function CourseHomeScreen({ route, navigation }) {
           {course ? ` · ${course.parts.find((p) => p.code === offering.code)?.credit ?? ''} credit` : ''}
         </Text>
         <Text style={s.sub}>Teachers: {offering.teacherIds.map((id) => facultyById(id)?.name).filter(Boolean).join(', ')}</Text>
+        {parts && (
+          <View style={{ marginTop: 6 }}>
+            <Text style={s.sub}>Part 1 · term-final Section A: {facultyById(parts.p1)?.name || '—'}</Text>
+            <Text style={s.sub}>Part 2 · term-final Section B: {facultyById(parts.p2)?.name || '—'}</Text>
+            {canSwap && (
+              <Button small kind="secondary" title="Swap Part 1 and Part 2" onPress={swapParts} style={{ alignSelf: 'flex-start', marginTop: 6 }} />
+            )}
+          </View>
+        )}
         {partner && (
           <Text style={s.note}>
             Shares one CO-PO workbook with {partner.code} ({partner.type === 'theory' ? 'theory' : 'sessional'}), as in the department's Excel sheet.

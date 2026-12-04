@@ -5,20 +5,23 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useDepartment } from '../../context/DepartmentContext';
 import { Screen, PageHeader, Card, Chip, Pill, C } from '../../components/ui';
-import { BATCHES, CURRENT_SESSION, WEEKDAY_NAMES, facultyById } from '../../data/attendanceData';
+import { BATCHES, WEEKDAY_NAMES, facultyById } from '../../data/attendanceData';
 import { periodLabel } from '../../utils/attendance';
 import { batchWeek } from '../../utils/routine';
+import { sessionOfBatch } from '../../data/adminSync';
 
 export default function RoutineScreen({ navigation, route }) {
   const editable = Boolean(route && route.params && route.params.editable);
   const { offerings } = useDepartment();
   const [batchId, setBatchId] = useState('2K22');
   const batch = BATCHES.find((b) => b.id === batchId);
-  const week = batchWeek(offerings, batchId, CURRENT_SESSION);
+  // each batch's current courses run in their own session (2K22: 2024-2025)
+  const session = sessionOfBatch(batchId, offerings);
+  const week = batchWeek(offerings, batchId, session);
 
   return (
     <Screen>
-      <PageHeader title="Class Routine" subtitle={`${batchId} · ${batch.yearLabel} · Session ${CURRENT_SESSION}`} />
+      <PageHeader title="Class Routine" subtitle={`${batchId} · ${batch.yearLabel} · Session ${session}`} />
       <View style={s.chips}>
         {BATCHES.map((b) => (
           <Chip key={b.id} label={b.id} active={b.id === batchId} onPress={() => setBatchId(b.id)} />

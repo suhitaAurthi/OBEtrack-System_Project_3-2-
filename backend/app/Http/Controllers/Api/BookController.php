@@ -30,6 +30,18 @@ class BookController extends ApiController
         return $parts;
     }
 
+    /** secA / secB → the teacher who enters it, when the course has two teachers. */
+    private function examParts(User $u, string $bookId): array
+    {
+        foreach (Offering::where('status', 'approved')->where('type', 'theory')->get() as $o) {
+            if ($o->bookId() !== $bookId || ! $o->taughtBy($u->actingTeacherId())) continue;
+            if (count($o->teacher_ids ?? []) < 2) return [];
+            $p = $o->partsOrDefault();
+            return ['secA' => $p['p1'], 'secB' => $p['p2']];
+        }
+        return [];
+    }
+
     private function canRead(User $u, string $id): bool
     {
         if ($u->isAdmin() || $u->isCoordinator()) return true;
@@ -70,10 +82,18 @@ class BookController extends ApiController
         $sets = $r->input('sets');
         if (! is_array($sets)) return response()->json(['message' => 'sets must be a list of [path, value].'], 422);
         BookPatch::validate($sets);
+        $examParts = $this->examParts($u, $id);
         foreach ($sets as $set) {
             $part = BookPatch::partOf($set[0]);
             if ($part !== 'any' && ! $p[$part]) {
                 $this->deny($part === 'lab' ? 'Only the sessional (lab) teacher can change the lab sheet.' : 'Only the theory teacher can change the theory sheets.');
+            }
+            // term-final Section A = Part 1 teacher, Section B = Part 2 teacher
+            $sheet = $set[0][1] ?? null;
+            if (($set[0][0] ?? null) === 'theory' && isset($examParts[$sheet]) && $examParts[$sheet] !== $u->actingTeacherId()) {
+                $this->deny($sheet === 'secA'
+                    ? 'Term-final Section A is entered by the Part 1 teacher of this course.'
+                    : 'Term-final Section B is entered by the Part 2 teacher of this course.');
             }
         }
         $version = DB::transaction(function () use ($id, $sets, $u) {

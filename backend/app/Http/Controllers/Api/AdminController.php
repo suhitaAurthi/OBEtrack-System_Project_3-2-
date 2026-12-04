@@ -21,9 +21,17 @@ use Illuminate\Validation\Rule;
  *                     changes were sent to the head, the head's notes, and
  *                     the approved duties.
  *
- *   PATCH /api/teachers/{id}     head: name, designation, email, phone, status
- *   PUT   /api/admin/workspace   head or coordinator: save the working copy
- *   POST  /api/admin/apply       head: approve changes into the offerings
+ *   PATCH /api/teachers/{id}         head: name, designation, email, phone, status
+ *   PUT   /api/admin/workspace       head or coordinator: save the working copy
+ *   POST  /api/admin/apply           head: approve changes into the offerings
+ *   PUT   /api/offerings/{id}/parts  a teacher of the course: who takes Part 1
+ *                                    and Part 2 (the two teachers decide)
+ *
+ * KUET: a course's teachers teach BOTH sections. A theory course has two;
+ * Part 1 marks term-final Section A, Part 2 Section B. Each routine class
+ * says who takes it: by = p1 | p2 | both (a combined class the two take in
+ * turns), its room, and for labs that run every other week the group it
+ * alternates with (alt).
  *
  * Both writes carry the version they were based on; if someone else saved
  * in between, the answer is 409 with the current copy, so nothing is lost
@@ -32,6 +40,33 @@ use Illuminate\Validation\Rule;
 class AdminController extends ApiController
 {
     private const GROUPS = ['A', 'B', 'A1', 'A2', 'B1', 'B2'];
+
+    private static function slot(array $s): array
+    {
+        $out = ['group' => $s['group'], 'day' => (int) $s['day'], 'period' => (int) $s['period'], 'length' => (int) $s['length']];
+        foreach (['by', 'room', 'alt'] as $k) if (! empty($s[$k])) $out[$k] = $s[$k];
+        return $out;
+    }
+
+    // PUT /api/offerings/{id}/parts { p1, p2 } — the course's own teachers
+    public function setParts(Request $r, string $id)
+    {
+        $u = $r->user();
+        $o = Offering::findOrFail($id);
+        if ($o->type !== 'theory') return response()->json(['message' => 'Only theory courses have Part 1 and Part 2.'], 422);
+        if (! $this->teaches($u, $o) && ! $u->isAdmin()) $this->deny('Only the teachers of this course can choose the parts.');
+        $data = $r->validate(['p1' => 'required|string', 'p2' => 'required|string']);
+        $ids = $o->teacher_ids ?? [];
+        if (! in_array($data['p1'], $ids, true) || ! in_array($data['p2'], $ids, true)) {
+            return response()->json(['message' => 'Both parts must be taken by teachers of this course.'], 422);
+        }
+        if ($data['p1'] === $data['p2'] && count($ids) > 1) {
+            return response()->json(['message' => 'Part 1 and Part 2 need different teachers.'], 422);
+        }
+        $o->parts = ['p1' => $data['p1'], 'p2' => $data['p2']];
+        $o->save();
+        return response()->json(['offering' => $o->toApp()]);
+    }
 
     // PATCH /api/teachers/{id}
     public function updateTeacher(Request $r, string $id)
@@ -122,15 +157,19 @@ class AdminController extends ApiController
             'offerings.*.session' => 'required|string|max:16',
             'offerings.*.year' => 'required|integer|between:1,4',
             'offerings.*.term' => 'required|integer|between:1,2',
-            'offerings.*.sections' => 'present|array',
-            'offerings.*.sections.A' => 'present|array',
-            'offerings.*.sections.B' => 'present|array',
-            'offerings.*.sections.*.*' => 'string|exists:teachers,id',
+            'offerings.*.teachers' => 'present|array|max:6',
+            'offerings.*.teachers.*' => 'string|distinct|exists:teachers,id',
+            'offerings.*.parts' => 'nullable|array',
+            'offerings.*.parts.p1' => 'nullable|string|exists:teachers,id',
+            'offerings.*.parts.p2' => 'nullable|string|exists:teachers,id',
             'offerings.*.routine' => 'present|array|max:40',
             'offerings.*.routine.*.group' => ['required', Rule::in(self::GROUPS)],
             'offerings.*.routine.*.day' => 'required|integer|between:0,6',
             'offerings.*.routine.*.period' => 'required|integer|between:1,9',
             'offerings.*.routine.*.length' => 'required|integer|between:1,3',
+            'offerings.*.routine.*.by' => ['nullable', Rule::in(['p1', 'p2', 'both'])],
+            'offerings.*.routine.*.room' => 'nullable|string|max:32',
+            'offerings.*.routine.*.alt' => ['nullable', Rule::in(self::GROUPS)],
             'workspace' => 'present|array',
         ] + collect($this->workspaceRules(true))->except('version')->mapWithKeys(fn ($v, $k) => ["workspace.$k" => $v])->all());
 
@@ -139,9 +178,8 @@ class AdminController extends ApiController
             if ($w->version !== (int) $data['version']) return $this->stale($w);
 
             foreach ($data['offerings'] as $item) {
-                $sections = ['A' => array_values(array_unique($item['sections']['A'])), 'B' => array_values(array_unique($item['sections']['B']))];
-                $teachers = array_values(array_unique(array_merge($sections['A'], $sections['B'])));
-                $routine = array_map(fn ($s) => ['group' => $s['group'], 'day' => (int) $s['day'], 'period' => (int) $s['period'], 'length' => (int) $s['length']], $item['routine']);
+                $teachers = array_values(array_unique($item['teachers']));
+                $routine = array_map(fn ($s) => self::slot($s), $item['routine']);
                 $o = Offering::where('code', $item['code'])->where('batch_id', $item['batchId'])->where('session', $item['session'])->where('archived', false)->first();
                 if (! $o && ! $teachers) continue; // nothing to run yet
                 $o = $o ?? new Offering([
@@ -150,8 +188,14 @@ class AdminController extends ApiController
                     'batch_id' => $item['batchId'], 'session' => $item['session'], 'year' => $item['year'], 'term' => $item['term'],
                     'extra_rolls' => [], 'proposed_at' => now(), 'archived' => false,
                 ]);
-                $o->section_teachers = $sections;
                 $o->teacher_ids = $teachers;
+                // the teachers' own Part 1 / Part 2 choice stays while both still teach it
+                if ($item['type'] === 'theory') {
+                    $o->parts = $o->parts ?: ($item['parts'] ?? null);
+                    $o->parts = $o->partsOrDefault();
+                } else {
+                    $o->parts = null;
+                }
                 $o->routine = $routine;
                 $o->status = $teachers ? 'approved' : 'changes';
                 $o->head_note = $teachers ? '' : 'No teacher is assigned. Assign a teacher.';

@@ -12,6 +12,7 @@ import { useAdmin } from '../../context/AdminContext';
 import { ROOMS } from '../../data/mockData';
 import {
   DAYS, DAY_NAMES, PERIODS, periodByKey, theoryRoom, clashesForCandidate, routineToText,
+  slotCovers, slotTime, slotTeacherIds, slotLen, BY_LABEL,
 } from '../../data/routineUtils';
 import {
   Screen, PageHeader, Segmented, Chip, ChipRow, Section, Row, Button, Sheet, OptionRow, IconButton, TypeBadge, Badge,
@@ -54,7 +55,8 @@ export default function RoutineScreen({ route, navigation }) {
   const slots = routines[year]?.[section] || [];
   const clashIds = useMemo(() => new Set(clashes.flatMap((c) => c.slots.map((s) => s.id))), [clashes]);
 
-  const slotAt = (y, sec, d, p) => (routines[y]?.[sec] || []).find((s) => s.day === d && s.period === p);
+  // The class running in that period (a lab from the 1st covers the 1st–3rd).
+  const slotAt = (y, sec, d, p) => (routines[y]?.[sec] || []).find((s) => s.day === d && slotCovers(s, p));
 
   // Cells with a proposed change (head) or with your own edits / head notes (coordinator).
   const visibleChanges = isHead ? pending : changes;
@@ -233,19 +235,20 @@ export default function RoutineScreen({ route, navigation }) {
               flush
             >
               {(() => {
-                const daySlots = PERIODS.map((p) => slotAt(year, section, day, p.key)).filter(Boolean);
+                const daySlots = PERIODS.map((p) => slotAt(year, section, day, p.key)).filter((x, i, all) => x && all.indexOf(x) === i);
                 if (!daySlots.length) return <Row title="No classes on this day" subtitle={isHead ? 'Tap a cell in the grid to suggest a class.' : 'Tap a cell in the grid or Add class.'} last />;
                 return daySlots.map((s, i) => {
                   const co = coursesById[s.courseId];
-                  const names = (co?.assign[section] || []).map((t) => teachersById[t]?.name).filter(Boolean);
+                  const names = slotTeacherIds(s, co, section).map((t) => teachersById[t]?.name).filter(Boolean);
+                  const group = s.group && s.group !== section ? ` · ${s.group}${s.alt ? `/${s.alt} (alternate weeks)` : ''}` : '';
                   return (
                     <Row
                       key={s.id}
                       last={i === daySlots.length - 1}
                       onPress={() => openCell(year, section, s.day, s.period)}
-                      left={<Text style={styles.timeCol}>{periodByKey[s.period].time}</Text>}
-                      title={`${co?.code}  ${co?.title}`}
-                      subtitle={`${names.length ? names.join(', ') : 'No teacher yet'}. ${s.room}`}
+                      left={<Text style={styles.timeCol}>{slotTime(s)}</Text>}
+                      title={`${co?.code}  ${co?.title}${group}`}
+                      subtitle={`${s.by ? `${BY_LABEL[s.by]}: ` : ''}${names.length ? names.join(s.by === 'both' ? ' / ' : ', ') : 'No teacher yet'}. ${s.room}`}
                       right={clashIds.has(s.id) ? <Badge label="Clash" tone="bad" /> : null}
                     >
                       <View style={{ flexDirection: 'row', marginTop: 4 }}>
@@ -292,15 +295,26 @@ function SlotEditor({ draft, onClose }) {
   const yCfg = years.find((y) => y.year === d.year);
   const options = running.filter((co) => co.year === d.year);
   const course = coursesById[d.courseId];
-  const teachersHere = (course?.assign[d.section] || []).map((t) => teachersById[t]?.name).filter(Boolean);
+  const teachersHere = slotTeacherIds(d, course, d.section).map((t) => teachersById[t]?.name).filter(Boolean);
   const issues = d.courseId ? clashesForCandidate(d, routines, coursesById, d.id) : [];
+  const hasParts = course?.type === 'Theory' && course?.parts && course.parts.p1 && course.parts.p2 && course.parts.p1 !== course.parts.p2;
+  // rooms already in the routine (the real ones: B-306, CSE-103 …) plus the usual list
+  const roomList = [...new Set([...Object.values(routines).flatMap((y) => [...(y.A || []), ...(y.B || [])]).map((x) => x.room), ...ROOMS, d.room].filter(Boolean))];
 
   const pickCourse = (co) => {
-    setD((prev) => ({ ...prev, courseId: co.id, room: co.type === 'Theory' ? theoryRoom(prev.year, prev.section) : co.lab }));
+    setD((prev) => ({
+      ...prev,
+      courseId: co.id,
+      room: co.type === 'Theory' ? theoryRoom(prev.year, prev.section) : co.lab,
+      len: co.type === 'Theory' ? undefined : 3,
+      by: co.type === 'Theory' ? prev.by : undefined,
+    }));
   };
 
   const save = () => {
-    saveSlot(d.year, d.section, { id: d.id, day: d.day, period: d.period, courseId: d.courseId, room: d.room });
+    const { year, section, ...slot } = d; // keeps by / len / group / alt of the class
+    Object.keys(slot).forEach((k) => slot[k] === undefined && delete slot[k]);
+    saveSlot(year, section, slot);
     onClose();
   };
 
@@ -362,14 +376,41 @@ function SlotEditor({ draft, onClose }) {
           right={<TypeBadge type={co.type} />}
         />
       ))}
-      {course && course.type !== 'Theory' && d.period !== 'LAB' && (
-        <Text style={styles.hint}>Labs and projects usually take the afternoon lab block.</Text>
+      {course && (
+        <>
+          <Text style={styles.label}>Length</Text>
+          <View style={styles.wrap}>
+            {[1, 2, 3].map((n) => (
+              <Chip key={n} small label={n === 1 ? '1 period' : `${n} periods`} active={slotLen(d) === n} onPress={() => setD({ ...d, len: n === 1 ? undefined : n })} tone="ink" />
+            ))}
+          </View>
+        </>
+      )}
+      {course && course.type !== 'Theory' && slotLen(d) < 3 && (
+        <Text style={styles.hint}>Labs usually take three periods.</Text>
+      )}
+      {hasParts && (
+        <>
+          <Text style={styles.label}>Who takes this class</Text>
+          <View style={styles.wrap}>
+            {['p1', 'p2', 'both'].map((k) => (
+              <Chip
+                key={k}
+                small
+                label={`${BY_LABEL[k]}${k === 'both' ? '' : `: ${teachersById[course.parts[k]]?.name || ''}`}`}
+                active={d.by === k}
+                onPress={() => setD({ ...d, by: d.by === k ? undefined : k })}
+                tone="ink"
+              />
+            ))}
+          </View>
+        </>
       )}
 
       <Text style={styles.label}>Room</Text>
       <View style={styles.wrap}>
-        {ROOMS.map((r) => (
-          <Chip key={r} small label={r} active={d.room === r} onPress={() => setD({ ...d, room: r })} />
+        {roomList.map((r) => (
+          <Chip key={r} small label={r} active={d.room === r} onPress={() => setD({ ...d, room: r, autoRoom: undefined })} />
         ))}
       </View>
 
@@ -392,21 +433,21 @@ function SlotEditor({ draft, onClose }) {
 function SlotReview({ target, onClose }) {
   const { years, routines, coursesById, teachersById } = useAdmin();
   if (!target) return <ReviewSheet visible={false} onClose={onClose} target={null} />;
-  const slot = (routines[target.year]?.[target.section] || []).find((s) => s.day === target.day && s.period === target.period);
+  const slot = (routines[target.year]?.[target.section] || []).find((s) => s.day === target.day && slotCovers(s, target.period));
   const co = slot ? coursesById[slot.courseId] : null;
-  const names = co ? (co.assign[target.section] || []).map((t) => teachersById[t]?.name).filter(Boolean) : [];
+  const names = co ? slotTeacherIds(slot, co, target.section).map((t) => teachersById[t]?.name).filter(Boolean) : [];
   const yLabel = years.find((y) => y.year === target.year)?.label;
   return (
     <ReviewSheet
       visible
       onClose={onClose}
       title={`${DAY_NAMES[target.day]}, ${periodByKey[target.period].label} period`}
-      subtitle={`${yLabel} Section ${target.section}, ${periodByKey[target.period].time}`}
+      subtitle={`${yLabel} Section ${target.section}, ${slot ? slotTime(slot) : periodByKey[target.period].time}`}
       target={target}
     >
       <View style={styles.summary}>
         <Text style={styles.summaryTitle}>{co ? `${co.code}  ${co.title}` : 'No class approved at this time'}</Text>
-        {co ? <Text style={styles.summaryText}>{names.length ? names.join(', ') : 'No teacher yet'}. {slot.room}</Text> : null}
+        {co ? <Text style={styles.summaryText}>{slot.by ? `${BY_LABEL[slot.by]}: ` : ''}{names.length ? names.join(', ') : 'No teacher yet'}. {slot.room}</Text> : null}
       </View>
     </ReviewSheet>
   );
@@ -417,7 +458,7 @@ function GridHeader() {
     <View style={styles.gridRow}>
       <View style={styles.labelCell} />
       {PERIODS.map((p) => (
-        <View key={p.key} style={[styles.headCell, p.key === 'LAB' && styles.labCol]}>
+        <View key={p.key} style={[styles.headCell, (p.key === 'P4' || p.key === 'P7') && styles.labCol]}>
           <Text style={styles.headText}>{p.label}</Text>
           <Text style={styles.headTime}>{p.time.split(' ')[0]}</Text>
         </View>
@@ -437,20 +478,21 @@ function GridRow({ label, cells, marks = [], onCell, coursesById, clashIds, high
         const co = slot ? coursesById[slot.courseId] : null;
         const tc = co ? typeColors[co.type] : null;
         const clash = slot && clashIds.has(slot.id);
+        const continued = slot && slot.period !== p.key; // 2nd / 3rd period of a lab
         return (
           <TouchableOpacity
             key={p.key}
-            onPress={() => onCell(p.key)}
+            onPress={() => onCell(slot ? slot.period : p.key)}
             style={[
               styles.cell,
-              p.key === 'LAB' && styles.labCol,
+              (p.key === 'P4' || p.key === 'P7') && styles.labCol,
               tc && { backgroundColor: tc.bg, borderColor: tc.bg },
               clash && styles.clashCell,
             ]}
             accessibilityRole="button"
-            accessibilityLabel={co ? `${co.code} at ${p.time}` : `Empty, ${p.time}`}
+            accessibilityLabel={co ? `${co.code}${continued ? ' (continued)' : ''} at ${p.time}` : `Empty, ${p.time}`}
           >
-            {co ? <Text style={[styles.cellText, { color: tc.fg }]}>{shortCode(co.code)}</Text> : <Text style={styles.plus}>+</Text>}
+            {co ? <Text style={[styles.cellText, { color: tc.fg }]}>{continued ? '›' : shortCode(co.code)}</Text> : <Text style={styles.plus}>+</Text>}
             {marks[i] ? <View style={styles.cellDot} /> : null}
           </TouchableOpacity>
         );

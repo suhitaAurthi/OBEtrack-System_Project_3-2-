@@ -11,7 +11,7 @@ class Offering extends Model
     protected $guarded = [];
     protected $casts = [
         'teacher_ids' => 'array',
-        'section_teachers' => 'array',
+        'parts' => 'array',
         'extra_rolls' => 'array',
         'routine' => 'array',
         'archived' => 'boolean',
@@ -34,6 +34,24 @@ class Offering extends Model
         return $teacherId !== null && in_array($teacherId, $this->teacher_ids ?? [], true);
     }
 
+    /**
+     * Part 1 / Part 2 teachers of a theory course. Kept only while both are
+     * still among its teachers; otherwise the teachers in list order.
+     */
+    public function partsOrDefault(): array
+    {
+        $ids = array_values($this->teacher_ids ?? []);
+        $p = $this->parts ?? [];
+        $ok = fn ($id) => $id !== null && in_array($id, $ids, true);
+        // a teacher still on the course keeps their part; a newcomer gets the free one
+        $p1 = $ok($p['p1'] ?? null) ? $p['p1'] : null;
+        $p2 = $ok($p['p2'] ?? null) && ($p['p2'] ?? null) !== $p1 ? $p['p2'] : null;
+        $rest = array_values(array_filter($ids, fn ($id) => $id !== $p1 && $id !== $p2));
+        if ($p1 === null) $p1 = array_shift($rest) ?? $p2;
+        if ($p2 === null) $p2 = array_shift($rest) ?? $p1;
+        return ['p1' => $p1, 'p2' => $p2];
+    }
+
     /** Shape the app uses (data/attendanceData.js OFFERINGS). */
     public function toApp(): array
     {
@@ -51,8 +69,8 @@ class Offering extends Model
             'headNote' => $this->head_note ?? '',
             'archived' => $this->archived,
             'teacherIds' => $this->teacher_ids ?? [],
-            // who teaches each section; older rows: every teacher, both sections
-            'sectionTeachers' => $this->section_teachers ?? ['A' => $this->teacher_ids ?? [], 'B' => $this->teacher_ids ?? []],
+            // theory: who takes Part 1 (term-final Section A) and Part 2 (Section B)
+            'parts' => $this->type === 'theory' ? $this->partsOrDefault() : null,
             'extraRolls' => $this->extra_rolls ?? [],
             'routine' => $this->routine ?? [],
             'proposedAt' => optional($this->proposed_at)->toDateTimeString(),

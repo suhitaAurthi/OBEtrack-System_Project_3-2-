@@ -1,0 +1,86 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Offering;
+use App\Models\Setting;
+use App\Models\Teacher;
+use App\Models\User;
+use App\Support\Roster;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+
+/**
+ * The real CSE KUET routine for 3rd Year 2nd Term (2K22), session 2024-2025:
+ * its 15 teachers and 10 courses with both sections' classes
+ * (routine_2K22_3y2t.json, typed from the signed routine sheet).
+ *
+ *   php artisan db:seed --class=KuetRoutineSeeder
+ *
+ * Safe to run again. Teachers are added or updated by their initials
+ * (login = initials in lower case, the demo teacher password until they
+ * change it; e-mails are placeholders to replace). 2K22's current offering
+ * of each course is updated in place, so marks already entered stay with
+ * the course; missing ones are created. Nothing else is touched, except
+ * that Kazi Saeed Alam (the course coordinator on the sheet) becomes the
+ * coordinator.
+ */
+class KuetRoutineSeeder extends Seeder
+{
+    public function run(): void
+    {
+        $d = json_decode(file_get_contents(__DIR__ . '/routine_2K22_3y2t.json'), true);
+        $days = ['Sun' => 0, 'Mon' => 1, 'Tue' => 2, 'Wed' => 3, 'Thu' => 4, 'Fri' => 5, 'Sat' => 6];
+        $password = Hash::make(config('obe.demo.teacher_password'));
+
+        DB::transaction(function () use ($d, $days, $password) {
+            foreach ($d['teachers'] as $t) {
+                $existing = Teacher::find($t['id']);
+                Teacher::updateOrCreate(['id' => $t['id']], [
+                    'name' => $t['name'],
+                    'designation' => $existing->designation ?? 'Faculty member',
+                    'email' => $existing->email ?? $t['id'] . '@cse.kuet.ac.bd',
+                    'phone' => $existing->phone ?? null,
+                    'username' => $t['id'],
+                    'status' => $existing->status ?? 'active',
+                ]);
+                $u = User::where('username', $t['id'])->first();
+                if ($u) $u->update(['name' => $t['name'], 'role' => 'teacher', 'teacher_id' => $t['id']]);
+                else User::create(['name' => $t['name'], 'username' => $t['id'], 'role' => 'teacher', 'teacher_id' => $t['id'], 'email' => $t['id'] . '@cse.kuet.ac.bd', 'password' => $password]);
+            }
+
+            foreach ($d['courses'] as $c) {
+                $routine = [];
+                foreach (['A', 'B'] as $sec) {
+                    foreach ($d['routine'][$sec] as [$day, $period, $length, $code, $x]) {
+                        if ($code !== $c['code']) continue;
+                        $slot = ['group' => $x['group'] ?? $sec, 'day' => $days[$day], 'period' => $period, 'length' => $length];
+                        if ($c['type'] === 'theory') {
+                            $slot['by'] = $x['by'];
+                            $slot['room'] = $d['rooms']['theory'][$sec][! empty($x['star']) ? 'star' : 'main'];
+                        } else {
+                            $slot['room'] = $d['rooms']['lab'][$c['code']] ?? null;
+                        }
+                        if (! empty($x['alt'])) $slot['alt'] = $x['alt'];
+                        $routine[] = array_filter($slot, fn ($v) => $v !== null);
+                    }
+                }
+                $o = Offering::where('code', $c['code'])->where('batch_id', $d['batchId'])->where('archived', false)->first()
+                    ?? new Offering(['id' => 'o' . strtolower(str_replace(' ', '', $c['code'])) . strtolower($d['batchId']), 'extra_rolls' => [], 'proposed_at' => now()]);
+                $o->fill([
+                    'code' => $c['code'], 'title' => $c['title'], 'type' => $c['type'], 'course_id' => $c['courseId'],
+                    'batch_id' => $d['batchId'], 'session' => $d['session'], 'year' => $d['year'], 'term' => $d['term'],
+                    'teacher_ids' => $c['teachers'], 'routine' => $routine,
+                    'parts' => $c['type'] === 'theory' ? ['p1' => $c['teachers'][0], 'p2' => $c['teachers'][1]] : null,
+                    'status' => 'approved', 'head_note' => '', 'reviewed_at' => now(),
+                ]);
+                $o->archived = false;
+                $o->save();
+            }
+            Setting::put('coordinator_id', $d['coordinator']);
+        });
+        Roster::flush();
+        $this->command?->info('Entered ' . count($d['teachers']) . ' teachers and ' . count($d['courses']) . ' courses for ' . $d['batchId'] . ' (' . $d['session'] . ').');
+    }
+}

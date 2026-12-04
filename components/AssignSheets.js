@@ -13,7 +13,7 @@ import { colors, space } from '../theme';
 const sameList = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
 
 export function CourseTeachersSheet({ course, visible, onClose }) {
-  const { teachers, loads, setCourseAssign, settings, years } = useAdmin();
+  const { teachers, loads, setCourseAssign, settings, years, online } = useAdmin();
   const [draft, setDraft] = useState({ A: [], B: [] });
   const [section, setSection] = useState('A');
   const [linked, setLinked] = useState(true);
@@ -22,11 +22,11 @@ export function CourseTeachersSheet({ course, visible, onClose }) {
   useEffect(() => {
     if (course && visible) {
       setDraft({ A: [...course.assign.A], B: [...course.assign.B] });
-      setLinked(sameList(course.assign.A, course.assign.B));
+      setLinked(online || sameList(course.assign.A, course.assign.B));
       setSection('A');
       setQuery('');
     }
-  }, [course, visible]);
+  }, [course, visible, online]);
 
   if (!course) return null;
   const isRunning = years.find((y) => y.year === course.year)?.runningTerm === course.term;
@@ -70,12 +70,22 @@ export function CourseTeachersSheet({ course, visible, onClose }) {
         </>
       }
     >
-      <TouchableOpacity style={sheetStyles.linkRow} onPress={() => setLink(!linked)} accessibilityRole="switch" accessibilityState={{ checked: linked }}>
-        <View style={[sheetStyles.toggle, linked && sheetStyles.toggleOn]}>
-          <View style={[sheetStyles.knob, linked && { alignSelf: 'flex-end' }]} />
-        </View>
-        <Text style={sheetStyles.linkText}>Same teachers for both sections</Text>
-      </TouchableOpacity>
+      {online ? (
+        // KUET: the same teachers take both sections; a theory course's two
+        // teachers decide between themselves who takes Part 1 and Part 2.
+        <Text style={sheetStyles.linkText}>
+          {course.type === 'Theory'
+            ? 'Pick the two teachers. They take both sections and choose between themselves who takes Part 1 and Part 2.'
+            : 'Pick the lab teachers. They take every lab class of both sections together.'}
+        </Text>
+      ) : (
+        <TouchableOpacity style={sheetStyles.linkRow} onPress={() => setLink(!linked)} accessibilityRole="switch" accessibilityState={{ checked: linked }}>
+          <View style={[sheetStyles.toggle, linked && sheetStyles.toggleOn]}>
+            <View style={[sheetStyles.knob, linked && { alignSelf: 'flex-end' }]} />
+          </View>
+          <Text style={sheetStyles.linkText}>Same teachers for both sections</Text>
+        </TouchableOpacity>
+      )}
 
       {!linked && (
         <Segmented

@@ -545,6 +545,19 @@ export function DepartmentProvider({ children }) {
     return { id, ...patch };
   }, [call]);
 
+  // KUET: the two teachers of a theory course choose who takes Part 1
+  // (term-final Section A) and Part 2 (Section B).
+  const setOfferingParts = useCallback(async (offeringId, parts) => {
+    if (API.ONLINE) {
+      const res = await call(() => API.api('PUT', `/offerings/${encodeURIComponent(offeringId)}/parts`, parts));
+      dispatch({ type: 'SAVE_OFFERING', offering: res.offering });
+      return res.offering;
+    }
+    const o = stateRef.current.offerings.find((x) => x.id === offeringId);
+    if (o) dispatch({ type: 'SAVE_OFFERING', offering: { ...o, parts } });
+    return o;
+  }, [call]);
+
   // Head and coordinator portals (context/AdminContext.js), online only.
   // The coordinator's working copy: save it, based on `version`. A 409 means
   // someone else saved first; the server's copy is taken and the error is
@@ -693,6 +706,7 @@ export function DepartmentProvider({ children }) {
       setCoordinator,
       saveAdminWorkspace,
       applyAdminChanges,
+      setOfferingParts,
       saveOffering,
       deleteOffering,
       reviewOffering,
@@ -706,7 +720,7 @@ export function DepartmentProvider({ children }) {
       documentUrl,
       resetDemo,
     }),
-    [state, bookStatus, ready, session, syncError, syncing, attendanceFeed, login, logout, reload, call, addTeacher, updateTeacher, removeTeacher, setCoordinator, saveAdminWorkspace, applyAdminChanges, saveOffering, deleteOffering, reviewOffering, updateBook, flushBooks, registerEditor, submitFeedback, setProjectMarks, setProjectGithub, uploadProjectDocument, documentUrl, resetDemo]
+    [state, bookStatus, ready, session, syncError, syncing, attendanceFeed, login, logout, reload, call, addTeacher, updateTeacher, removeTeacher, setCoordinator, saveAdminWorkspace, applyAdminChanges, setOfferingParts, saveOffering, deleteOffering, reviewOffering, updateBook, flushBooks, registerEditor, submitFeedback, setProjectMarks, setProjectGithub, uploadProjectDocument, documentUrl, resetDemo]
   );
 
   return <DepartmentContext.Provider value={value}>{children}</DepartmentContext.Provider>;

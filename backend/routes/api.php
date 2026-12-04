@@ -24,6 +24,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/teachers/{id}', [AdminController::class, 'updateTeacher']);
     Route::put('/admin/workspace', [AdminController::class, 'saveWorkspace']);
     Route::post('/admin/apply', [AdminController::class, 'apply']);
+    Route::put('/offerings/{id}/parts', [AdminController::class, 'setParts']);
     Route::put('/settings/coordinator', [DepartmentController::class, 'setCoordinator']);
     Route::post('/offerings/{id}/review', [DepartmentController::class, 'review']);
     // coordinator

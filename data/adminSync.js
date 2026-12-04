@@ -5,12 +5,17 @@
 //   Laravel                              head / coordinator portals
 //   batches (2K21 … 2K24, year, term)    years [{ year, label, batch, students: {A,B}, runningTerm }]
 //   curriculum + offerings               courses [{ id, code, title, year, term, type, credit, lab }]
-//   offering.sectionTeachers             assign[courseId] = { A: [ids], B: [ids] }
-//   offering.routine                     routines[year][section] = [{ id, day, period, courseId, room, group }]
-//     { group, day 0-6, period 1-9, length }   day 'Sun'…, period 'P1'…'P6' or 'LAB'
+//   offering.teacherIds                  assign[courseId] = { A: ids, B: ids } — KUET: the
+//                                        same teachers take both sections
+//   offering.parts                       course.parts = { p1, p2 } (theory: who takes
+//                                        Part 1 / Part 2, chosen by the two teachers)
+//   offering.routine                     routines[year][section] = [{ id, day, period, len, courseId, room, by, group, alt }]
+//     { group, day 0-6, period 1-9, length, by?, room?, alt? }   day 'Sun'…, period 'P1'…'P9'
 //
 // Only APPROVED offerings count as approved (live) data; the coordinator's
 // working copy is kept on the server separately (admin_workspaces).
+// The current offerings are the ones not archived; each batch keeps its own
+// session (2K22's 3rd Year 2nd Term runs in 2024-2025).
 import { coursesOfTerm } from './curriculum';
 import { BATCHES, CURRENT_SESSION, WEEKDAY_NAMES } from './attendanceData';
 import { DUTY_TYPES, LABS } from './mockData';
@@ -34,15 +39,24 @@ export function yearsFromBatches(batches = BATCHES) {
     }));
 }
 
-const isCurrent = (o, session) => !o.archived && o.session === session;
+const isCurrent = (o) => !o.archived;
+
+// The session a batch's current courses run in (the most common one).
+export function sessionOfBatch(batchId, offerings) {
+  const count = {};
+  offerings.filter((o) => isCurrent(o) && o.batchId === batchId).forEach((o) => { count[o.session] = (count[o.session] || 0) + 1; });
+  const best = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
+  return best ? best[0] : CURRENT_SESSION;
+}
 
 // The courses each batch takes this term (curriculum), plus any offering of
 // this session the curriculum doesn't list. Optional courses only when offered.
-export function coursesFromServer(offerings, { batches = BATCHES, session = CURRENT_SESSION } = {}) {
+export function coursesFromServer(offerings, { batches = BATCHES } = {}) {
   const out = [];
   const seen = new Set();
   batches.forEach((b) => {
-    const offered = offerings.filter((o) => isCurrent(o, session) && o.batchId === b.id);
+    const offered = offerings.filter((o) => isCurrent(o) && o.batchId === b.id && o.year === b.year && o.term === b.term);
+    const partsOf = (code) => offered.find((o) => compact(o.code) === code && o.status === 'approved' && o.type === 'theory')?.parts || null;
     coursesOfTerm(b.year, b.term).forEach((entry) => {
       entry.parts.forEach((part) => {
         const id = compact(part.code);
@@ -60,6 +74,7 @@ export function coursesFromServer(offerings, { batches = BATCHES, session = CURR
           lab: part.kind === 'theory' ? undefined : 'Lab',
           batchId: b.id,
           curriculumId: entry.id,
+          parts: partsOf(id),
         });
       });
     });
@@ -71,44 +86,49 @@ export function coursesFromServer(offerings, { batches = BATCHES, session = CURR
         id, code: o.code, title: o.title, year: b.year, term: b.term,
         type: TYPE[o.type] || 'Theory', credit: o.type === 'lab' ? 1.5 : 3,
         lab: o.type === 'lab' ? 'Lab' : undefined, batchId: b.id, curriculumId: o.courseId,
+        parts: o.status === 'approved' && o.type === 'theory' ? o.parts || null : null,
       });
     });
   });
   return out;
 }
 
-export function offeringFor(course, offerings, session = CURRENT_SESSION) {
-  return offerings.find((o) => isCurrent(o, session) && o.batchId === course.batchId && compact(o.code) === course.id) || null;
+export function offeringFor(course, offerings) {
+  return offerings.find((o) => isCurrent(o) && o.batchId === course.batchId && compact(o.code) === course.id) || null;
 }
 
 const slotId = (courseId, e) => `${courseId}~${e.group}~${e.day}~${e.period}`;
 
 function toSlot(course, e) {
   const section = String(e.group || 'A')[0] === 'B' ? 'B' : 'A';
-  return {
+  const slot = {
     id: slotId(course.id, e),
     day: WEEKDAY_NAMES[e.day] || 'Sun',
-    period: e.period >= 7 ? 'LAB' : `P${e.period}`,
+    period: `P${Math.min(9, Math.max(1, e.period))}`,
     courseId: course.id,
-    room: course.type === 'Theory' ? theoryRoom(course.year, section) : course.lab || 'Lab',
+    room: e.room || (course.type === 'Theory' ? theoryRoom(course.year, section) : course.lab || 'Lab'),
+    autoRoom: !e.room, // shown, but not saved unless someone picks a room
     group: e.group,
     section,
   };
+  if (e.length > 1) slot.len = e.length;
+  if (e.by) slot.by = e.by;
+  if (e.alt) slot.alt = e.alt;
+  return slot;
 }
 
 // Approved course teachers + routine, from the approved offerings.
-export function liveFromServer({ courses, offerings, years, liveDuties, coordinatorId, session = CURRENT_SESSION }) {
+export function liveFromServer({ courses, offerings, years, liveDuties, coordinatorId }) {
   const assign = {};
   const routines = {};
   years.forEach((y) => { routines[y.year] = { A: [], B: [] }; });
   courses.forEach((c) => {
-    const o = offeringFor(c, offerings, session);
+    const o = offeringFor(c, offerings);
     if (!o || o.status !== 'approved') {
       assign[c.id] = EMPTY;
       return;
     }
-    const st = o.sectionTeachers || { A: o.teacherIds || [], B: o.teacherIds || [] };
-    assign[c.id] = { A: [...(st.A || [])], B: [...(st.B || [])] };
+    assign[c.id] = { A: [...(o.teacherIds || [])], B: [...(o.teacherIds || [])] };
     (o.routine || []).forEach((e) => {
       const s = toSlot(c, e);
       if (!routines[c.year]) routines[c.year] = { A: [], B: [] };
@@ -159,7 +179,7 @@ export function cleanDraft(draft, live, teacherIds) {
 }
 
 // From the approved data → one item per course for POST /api/admin/apply.
-export function offeringPayloads(live, courseIds, coursesById, session = CURRENT_SESSION) {
+export function offeringPayloads(live, courseIds, coursesById, offerings = []) {
   return [...courseIds].map((cid) => coursesById[cid]).filter(Boolean).map((c) => {
     const slots = (live.routines[c.year]?.A || []).map((s) => ({ ...s, section: 'A' }))
       .concat((live.routines[c.year]?.B || []).map((s) => ({ ...s, section: 'B' })))
@@ -167,24 +187,31 @@ export function offeringPayloads(live, courseIds, coursesById, session = CURRENT
     const routine = slots.map((s) => {
       const lab = s.period === 'LAB';
       const group = s.group && s.group[0] === s.section ? s.group : s.section;
-      return {
+      const e = {
         group,
         day: Math.max(0, WEEKDAY_NAMES.indexOf(s.day)),
         period: lab ? 7 : Number(String(s.period).replace('P', '')) || 1,
-        length: lab ? 3 : 1,
+        length: Math.min(3, s.len || (lab ? 3 : 1)),
       };
+      if (s.by && c.type === 'Theory') e.by = s.by;
+      if (s.room && !s.autoRoom) e.room = String(s.room).slice(0, 32);
+      if (s.alt) e.alt = s.alt;
+      return e;
     });
     const a = live.assign[c.id] || EMPTY;
+    // KUET: the same teachers take both sections
+    const teachers = [...new Set([...a.A, ...a.B])];
     return {
       code: c.code,
       title: c.title,
       type: c.type === 'Theory' ? 'theory' : 'lab',
       courseId: c.curriculumId || c.id,
       batchId: c.batchId,
-      session,
+      session: sessionOfBatch(c.batchId, offerings),
       year: c.year,
       term: c.term,
-      sections: { A: [...a.A], B: [...a.B] },
+      teachers,
+      parts: c.type === 'Theory' && teachers.length ? { p1: teachers[0], p2: teachers[1] || teachers[0] } : null,
       routine,
     };
   });

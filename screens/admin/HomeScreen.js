@@ -18,7 +18,7 @@ import { colors, space, radius } from '../../theme';
 
 export default function HomeScreen({ navigation }) {
   const {
-    years, teachers, teachersById, running, clashes, loads, duties, checklist,
+    years, teachers, teachersById, running, clashes, loads, duties, checklist, sessionLabel,
     settings, activity, notices, logout, pending, coordinatorTeacher, me, suggestions,
   } = useAdmin();
   const [suggesting, setSuggesting] = useState(false);
@@ -147,7 +147,7 @@ export default function HomeScreen({ navigation }) {
           </View>
           <Text style={styles.bandTitle}>Computer Science and Engineering</Text>
           <Text style={styles.bandSub}>
-            Session {DEPARTMENT.session}. {teachers.length} teachers, {running.length} courses running across four years.
+            Session {sessionLabel}. {teachers.length} teachers, {running.length} courses running across four years.
           </Text>
         </View>
 

@@ -12,7 +12,7 @@ const EMPTY = { A: [], B: [] };
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const sameAssign = (a = EMPTY, b = EMPTY) =>
   ['A', 'B'].every((s) => (a[s] || []).length === (b[s] || []).length && (a[s] || []).every((x) => (b[s] || []).includes(x)));
-const slotFields = (s) => (s ? { day: s.day, period: s.period, courseId: s.courseId, room: s.room } : null);
+const slotFields = (s) => (s ? { day: s.day, period: s.period, courseId: s.courseId, room: s.room, len: s.len || 1, by: s.by || null } : null);
 
 export function computeChanges(live, draft) {
   const out = [];

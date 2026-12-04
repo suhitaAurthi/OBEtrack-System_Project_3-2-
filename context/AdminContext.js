@@ -35,6 +35,7 @@ import {
   offeringPayloads,
   coursesOfChanges,
   withCoordinator,
+  sessionOfBatch,
 } from '../data/adminSync';
 import {
   YEARS,
@@ -278,7 +279,7 @@ export function StoreProvider({ children }) {
     try {
       const res = await dept.applyAdminChanges({
         version: cur.version,
-        offerings: offeringPayloads(newLive, changedCourseIds, byId),
+        offerings: offeringPayloads(newLive, changedCourseIds, byId, dept.offerings),
         workspace: { draft: next.draft, submitted: next.submitted, suggestions: next.suggestions, liveDuties: next.liveDuties },
       });
       setWs(fromServer(res.workspace));
@@ -467,7 +468,15 @@ export function PortalProvider({ role, onLogout, children }) {
   };
 
   // ---------- coordinator edits (draft) ----------
-  const setCourseAssign = (courseId, assign) => {
+  // KUET (online): a course's teachers take both sections.
+  const bothSections = (a) => {
+    if (!st.online) return a;
+    const all = [...new Set([...(a.A || []), ...(a.B || [])])];
+    return { A: all, B: [...all] };
+  };
+
+  const setCourseAssign = (courseId, assignIn) => {
+    const assign = bothSections(assignIn);
     st.setDraft((d) => applyChange(d, { type: 'course', courseId }, assign));
     const describe = (sec) => (assign[sec].length ? assign[sec].map(nameOf).join(', ') : 'nobody');
     log(`Changed ${codeOf(courseId)} teachers: Section A ${describe('A')}, Section B ${describe('B')}`);
@@ -477,9 +486,10 @@ export function PortalProvider({ role, onLogout, children }) {
     st.setDraft((d) => {
       const cur = d.assign[courseId] || EMPTY;
       const next = {};
+      const secs = st.online && sections.length ? ['A', 'B'] : sections;
       ['A', 'B'].forEach((s) => {
         const without = cur[s].filter((x) => x !== teacherId);
-        next[s] = sections.includes(s) ? [...without, teacherId] : without;
+        next[s] = secs.includes(s) ? [...without, teacherId] : without;
       });
       return applyChange(d, { type: 'course', courseId }, next);
     });
@@ -661,6 +671,10 @@ export function PortalProvider({ role, onLogout, children }) {
     role, actor, me, headTeacher, coordinatorTeacher,
     years: YRS,
     online: st.online,
+    // online: each batch's own session (2K22's 3rd Year 2nd Term is 2024-2025)
+    sessionLabel: st.online
+      ? [...new Set(YRS.map((y) => sessionOfBatch(y.batch, st.dept.offerings)))].join(' / ')
+      : DEPARTMENT.session,
     teachers: st.teachers, teachersById, addTeacher, updateTeacher, removeTeacher, loads,
     courses, coursesById, running, setCourseAssign, assignTeacherToCourse,
     duties, addDuty, setDutyTeacher, removeDuty, setCoordinator,
