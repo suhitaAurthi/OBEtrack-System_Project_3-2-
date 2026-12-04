@@ -22,10 +22,12 @@ use Illuminate\Support\Facades\Hash;
  * with php artisan obe:student-passwords 2K22. Section and lab group
  * follow the roll (Section A = 001-060, A1 = 001-030 …, config/obe.php).
  * With --replace, students of the batch who are not in the file are removed.
+ * With --set-passwords, students who already had a login get the same kind
+ * of password too.
  */
 class ImportStudents extends Command
 {
-    protected $signature = 'obe:import-students {batch} {file} {--replace : remove the batch\'s students missing from the file}';
+    protected $signature = 'obe:import-students {batch} {file} {--replace : remove the batch\'s students missing from the file} {--set-passwords : also set every listed student\'s password to student + last three digits of the roll}';
     protected $description = 'Import a batch\'s student list (roll, name) from a CSV file';
 
     public function handle(): int
@@ -75,7 +77,10 @@ class ImportStudents extends Command
             foreach ($rows as $roll => $name) {
                 DB::table('students')->updateOrInsert(['roll' => (string) $roll], ['name' => $name, 'batch_id' => $batch->id]);
                 $u = User::where('username', (string) $roll)->first();
-                if ($u) $u->update(['name' => $name, 'role' => 'student', 'roll' => (string) $roll]);
+                if ($u) {
+                    $u->update(['name' => $name, 'role' => 'student', 'roll' => (string) $roll]);
+                    if ($this->option('set-passwords')) $u->forceFill(['password' => Hash::make(StudentPasswords::passwordOf((string) $roll))])->save();
+                }
                 else User::create(['name' => $name, 'username' => (string) $roll, 'role' => 'student', 'roll' => (string) $roll, 'password' => Hash::make(StudentPasswords::passwordOf((string) $roll))]);
             }
             if ($this->option('replace')) {
