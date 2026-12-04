@@ -81,7 +81,7 @@ export default function Sidebar({ active, onSelect, onLogout, logoutLabel = 'Log
   return (
     <View style={s.side}>
       <View style={s.brand}>
-        <Text style={s.kicker}>CSE · KUET</Text>
+        <Text style={s.kicker}>Department of Computer Science and Engineering, KUET</Text>
         <Text style={s.logo}>OBEtrack</Text>
         <Text style={s.portal}>Teacher portal</Text>
       </View>

@@ -145,7 +145,7 @@ export default function HomeScreen({ navigation }) {
               </TouchableOpacity>
             </View>
           </View>
-          <Text style={styles.bandTitle}>Computer Science and Engineering</Text>
+          <Text style={styles.bandTitle}>Department of Computer Science and Engineering</Text>
           <Text style={styles.bandSub}>
             Session {sessionLabel}. {teachers.length} teachers, {running.length} courses running across four years.
           </Text>

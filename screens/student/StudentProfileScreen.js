@@ -19,7 +19,7 @@ export default function StudentProfileScreen() {
         <Avatar name={student.name} size={72} />
         <Text style={s.name}>{student.name}</Text>
         <Text style={s.sub}>Roll {student.roll}</Text>
-        <Text style={s.sub}>Department of Computer Science & Engineering, KUET</Text>
+        <Text style={s.sub}>Department of Computer Science and Engineering, KUET</Text>
       </Card>
 
       <SectionTitle>Academic details</SectionTitle>

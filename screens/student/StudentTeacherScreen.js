@@ -38,7 +38,7 @@ export default function StudentTeacherScreen({ route, navigation }) {
         <Avatar name={teacher.name} size={72} />
         <Text style={s.name}>{teacher.name}</Text>
         {teacher.designation ? <Text style={s.sub}>{teacher.designation}</Text> : null}
-        <Text style={s.sub}>Department of Computer Science & Engineering, KUET</Text>
+        <Text style={s.sub}>Department of Computer Science and Engineering, KUET</Text>
         {teacher.email ? (
           <Button
             small
