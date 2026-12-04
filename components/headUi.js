@@ -433,6 +433,9 @@ export const styles = StyleSheet.create({
   emptyBody: { fontSize: 13, color: colors.muted, textAlign: 'center', marginTop: 4, lineHeight: 19 },
   overlay: { flex: 1, backgroundColor: 'rgba(20, 33, 61, 0.45)' },
   sheetBox: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.lg,
     borderTopRightRadius: radius.lg,
