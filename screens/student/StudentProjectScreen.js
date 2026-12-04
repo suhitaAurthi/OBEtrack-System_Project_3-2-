@@ -115,7 +115,7 @@ export default function StudentProjectScreen({ navigation }) {
             <Avatar name={p.supervisor.name} size={34} color={C.blue} />
             <View style={{ marginLeft: 10, flex: 1 }}>
               <Text style={s.memberName}>{p.supervisor.name}</Text>
-              <Text style={s.small}>Supervisor · {p.supervisor.designation}</Text>
+              <Text style={s.small}>{['Supervisor', p.supervisor.designation].filter(Boolean).join(' · ')}</Text>
             </View>
             <Text style={s.chevron}>›</Text>
           </TouchableOpacity>

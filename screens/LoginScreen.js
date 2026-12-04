@@ -170,7 +170,8 @@ export default function LoginScreen({ navigation }) {
             {waiting ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Log In</Text>}
           </TouchableOpacity>
 
-          <Text style={styles.hint}>{HINTS[role]}</Text>
+          {/* demo logins: offline only, never shown with the real database */}
+          {!online && <Text style={styles.hint}>{HINTS[role]}</Text>}
           <Text style={styles.mode}>{online ? `Connected to ${apiUrl}` : 'Offline demo (no server set)'}</Text>
         </View>
       </KeyboardAvoidingView>

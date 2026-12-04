@@ -43,6 +43,11 @@ export const BATCHES = [
   { id: '2K24', yearLabel: '1st year', rollPrefix: '2407', size: 118, year: 1, term: 2 },
 ];
 
+// Online, the batches come from the server with their real size.
+export function setBatches(list) {
+  if (Array.isArray(list) && list.length) BATCHES.splice(0, BATCHES.length, ...list);
+}
+
 export function batchById(id) {
   return BATCHES.find((b) => b.id === id);
 }
@@ -102,7 +107,36 @@ function generatedName(roll) {
   return `${FIRST[h % FIRST.length]} ${LAST[Math.floor(h / 7) % LAST.length]}`;
 }
 
+// Online: the real students the server sent (roll → name, batch → rolls).
+// Then no name is ever made up; a roll the server didn't send has none.
+let SERVER_NAMES = null;
+let SERVER_ROLLS = null;
+export function setServerStudents(list) {
+  if (!Array.isArray(list)) {
+    SERVER_NAMES = null;
+    SERVER_ROLLS = null;
+    return;
+  }
+  SERVER_NAMES = {};
+  SERVER_ROLLS = {};
+  list.forEach((st) => {
+    SERVER_NAMES[st.roll] = st.name;
+    (SERVER_ROLLS[st.batchId] = SERVER_ROLLS[st.batchId] || []).push(st.roll);
+  });
+  Object.values(SERVER_ROLLS).forEach((rolls) => rolls.sort());
+}
+
+// Online: a batch's real rolls (sorted); null offline.
+export function serverRolls(batchId) {
+  return SERVER_ROLLS ? SERVER_ROLLS[batchId] || [] : null;
+}
+
+export function hasServerStudents() {
+  return SERVER_NAMES !== null;
+}
+
 export function studentName(roll) {
+  if (SERVER_NAMES) return SERVER_NAMES[roll] || '';
   return KNOWN_NAMES[roll] || RETAKE_STUDENTS[roll] || generatedName(roll);
 }
 

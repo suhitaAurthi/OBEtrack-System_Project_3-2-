@@ -8,6 +8,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, ScrollView, Platform } from 'react-native';
 import { useAttendance, useTeacher } from '../../context/AttendanceContext';
+import { examPartLock } from '../../utils/marks/examPart';
 import { useBook } from '../../context/DepartmentContext';
 import { Button, Chip, MarkInput, Notice, Pill, Segmented, Select, Toggle, C, SPACE } from '../../components/ui';
 import { ATTENDANCE_RULES, groupsFor, offeringById } from '../../data/attendanceData';
@@ -23,6 +24,7 @@ export default function MarksEntryScreen({ route, navigation }) {
   const { sessionsFor } = useAttendance();
   const { book, roster, update } = useBook(offering);
   const d = useMemo(() => describe(book, route.params), [book, route.params]);
+  const lock = examPartLock(offering, route.params.sheet, teacher && teacher.id);
   const allCols = useMemo(() => d.blocks.flatMap((b) => b.cols), [d]);
   const wide = allCols.length > 4;
 
@@ -133,6 +135,7 @@ export default function MarksEntryScreen({ route, navigation }) {
         </View>
       )}
       {!!saved && <Notice kind="ok">{saved}</Notice>}
+      {!!lock && <Notice kind="info">{lock}</Notice>}
       {allCols.length === 0 && <Notice kind="warn">Set the marks and CO of the questions first.</Notice>}
       {mode === 'list' && !wide && allCols.length > 0 && (
         <View style={s.listHead}>
@@ -151,7 +154,7 @@ export default function MarksEntryScreen({ route, navigation }) {
   const footer = (
     <View style={s.footer}>
       <Text style={s.footText}>{dirty ? `${dirty} student${dirty === 1 ? '' : 's'} changed` : 'No unsaved changes'}</Text>
-      <Button title="Save marks" kind="success" onPress={save} disabled={!dirty} small />
+      <Button title="Save marks" kind="success" onPress={save} disabled={!dirty || !!lock} small />
     </View>
   );
 

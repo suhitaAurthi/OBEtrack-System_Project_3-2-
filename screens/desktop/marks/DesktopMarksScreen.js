@@ -27,6 +27,7 @@ import { View, Text, TextInput, ScrollView, Pressable, StyleSheet, Platform } fr
 import { TeacherContext, useAttendance } from '../../../context/AttendanceContext';
 import { useBook, useDepartment } from '../../../context/DepartmentContext';
 import { Button, Chip, Notice, Toggle, TypeBadge } from '../../../components/ui';
+import { examPartLock } from '../../../utils/marks/examPart';
 import MarksGrid, { fmtMark } from '../../../components/desktop/marks/MarksGrid';
 import { ATTENDANCE_RULES, batchById, groupsFor } from '../../../data/attendanceData';
 import { inGroup, shortGroup, summarizeOffering } from '../../../utils/attendance';
@@ -200,7 +201,12 @@ function SheetEditor({ offering, params, teacherId, onSetup, onDirty, pendingRef
     return savedCells[cellKey(roll, id)] ? 'saved' : null;
   }, [changes, savedCells, failedCells]);
 
+  const lock = examPartLock(offering, params.sheet, teacherId);
   const onCommit = useCallback((roll, id, v) => {
+    if (lock) {
+      setMessage(lock);
+      return;
+    }
     const stored = d.read(book, roll)[id] ?? null;
     setChanges((prev) => {
       const row = { ...(prev[roll] || {}) };
@@ -212,7 +218,7 @@ function SheetEditor({ offering, params, teacherId, onSetup, onDirty, pendingRef
       return next;
     });
     setSavedCells((m) => (m[cellKey(roll, id)] ? { ...m, [cellKey(roll, id)]: false } : m));
-  }, [d, book]);
+  }, [d, book, lock]);
 
   // ── saving: the phone screen's commit, plus progress ─────────────────
   const latest = useRef({});
@@ -308,6 +314,10 @@ function SheetEditor({ offering, params, teacherId, onSetup, onDirty, pendingRef
   }, [d, book]);
 
   const onPaste = useCallback(({ r, c, text }) => {
+    if (lock) {
+      setMessage(lock);
+      return;
+    }
     setPasteAsk(null);
     const table = parseTable(text);
     if (!table.length) return;
@@ -326,7 +336,7 @@ function SheetEditor({ offering, params, teacherId, onSetup, onDirty, pendingRef
     setMessage(null);
     if (p.cells.length > PASTE_CONFIRM_OVER) setPasteAsk({ cells: p.cells, rows: table.length, cols: table[0].length, where, replaced: p.replaced });
     else applyCells(p.cells);
-  }, [rows, columns, valueOf, applyCells]);
+  }, [rows, columns, valueOf, applyCells, lock]);
 
   // ── totals ─────────────────────────────────────────────────────────
   const secSheet = useMemo(() => (d.isSec ? sectionSheet(sheetOf(book, params.sheet)) : null), [d.isSec, book, params.sheet]);
@@ -430,6 +440,7 @@ function SheetEditor({ offering, params, teacherId, onSetup, onDirty, pendingRef
           <Button small title="Paste" onPress={() => { applyCells(pasteAsk.cells); setPasteAsk(null); }} style={s.tbBtn} />
         </View>
       ) : null}
+      {lock ? <Notice kind="info" style={{ marginBottom: 8 }}>{lock}</Notice> : null}
       <MarksGrid
         columns={columns}
         blocks={blocks}

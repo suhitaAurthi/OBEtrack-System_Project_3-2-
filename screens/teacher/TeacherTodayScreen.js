@@ -17,6 +17,7 @@ import {
   summarizeOffering,
 } from '../../utils/attendance';
 import { WEEKDAY_NAMES } from '../../data/attendanceData';
+import DeptNotices from '../../components/DeptNotices';
 
 function greeting() {
   const h = new Date().getHours();
@@ -110,7 +111,7 @@ export default function TeacherTodayScreen({ navigation }) {
     <InkStatusArea />
     <ScrollView contentContainerStyle={s.container} refreshControl={online ? <RefreshControl refreshing={refreshing} onRefresh={refresh} /> : undefined}>
       <PortalBand
-        kicker={`${teacher.name}, ${teacher.designation}`}
+        kicker={[teacher.name, teacher.designation].filter(Boolean).join(', ')}
         title={greeting()}
         subtitle={formatLong(today)}
         onLogout={logout}
@@ -122,6 +123,8 @@ export default function TeacherTodayScreen({ navigation }) {
         <Stat value={pending.length} label="pending sheets" color={pending.length ? C.red : C.ink} />
         <Stat value={riskTotal} label="students below 60%" color={riskTotal ? C.red : C.ink} />
       </Card>
+
+      <DeptNotices />
 
       <SectionTitle>Today's classes</SectionTitle>
       {todayItems.length === 0 && (

@@ -6,7 +6,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, Alert, StyleSheet } from 'react-native';
 import { useAdmin } from '../../context/AdminContext';
 import { DUTY_TYPES } from '../../data/mockData';
-import { DAYS, DAY_NAMES, periodByKey, teacherWeek, contactHours } from '../../data/routineUtils';
+import { DAYS, DAY_NAMES, periodByKey, slotTime, teacherWeek, contactHours } from '../../data/routineUtils';
 import { AddTeacherSheet } from '../ManageTeachersScreen';
 import { ReviewSheet, ChangeCard, callTeacher, messageTeacher } from '../../components/Review';
 import {
@@ -73,9 +73,10 @@ export default function TeacherDetailScreen({ route, navigation }) {
         <Avatar name={teacher.name} size={60} muted={teacher.status === 'leave'} />
         <View style={{ flex: 1, marginLeft: space.lg }}>
           <Text style={styles.name}>{teacher.name}</Text>
-          <Text style={styles.meta}>{teacher.designation}</Text>
-          <Text style={styles.meta}>{teacher.email}</Text>
+          <Text style={styles.meta}>{teacher.designation || 'Designation not entered yet'}</Text>
+          <Text style={styles.meta}>{teacher.email || 'No email yet'}</Text>
           <Text style={styles.meta}>{teacher.phone || 'No phone number yet'}</Text>
+          {teacher.office ? <Text style={styles.meta}>Office {teacher.office}</Text> : null}
           {(isHead || isCoord) && (
             <View style={{ flexDirection: 'row', marginTop: 6 }}>
               <Badge label={isHead ? 'Head of Department' : 'Course and routine coordinator'} tone="ink" />
@@ -153,7 +154,7 @@ export default function TeacherDetailScreen({ route, navigation }) {
               <Text style={styles.dayName}>{DAY_NAMES[day]}</Text>
               {week.filter((s) => s.day === day).map((s) => (
                 <View key={s.id} style={styles.classLine}>
-                  <Text style={styles.time}>{periodByKey[s.period].time}</Text>
+                  <Text style={styles.time}>{slotTime(s)}</Text>
                   <Text style={styles.classText}>
                     {s.course.code}, {yearLabel(s.year)} {s.section}, {s.room}
                   </Text>

@@ -37,7 +37,7 @@ export default function ManageTeachersScreen({ navigation, route }) {
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
     const strip = (n) => n.replace(/^(Dr\.|Md\.)\s*/, '');
-    const filtered = teachers.filter((t) => `${t.name} ${t.designation} ${t.email} ${t.phone || ''}`.toLowerCase().includes(q));
+    const filtered = teachers.filter((t) => `${t.name} ${t.designation || ''} ${t.email || ''} ${t.phone || ''}`.toLowerCase().includes(q));
     return [...filtered].sort((a, b) =>
       sort === 'load' ? (loads[b.id]?.hours || 0) - (loads[a.id]?.hours || 0) : strip(a.name).localeCompare(strip(b.name))
     );
@@ -92,8 +92,8 @@ export default function ManageTeachersScreen({ navigation, route }) {
                     title={t.name}
                     subtitle={
                       load.items.length
-                        ? `${t.designation}. ${load.items.map((x) => x.course.code.replace('CSE ', '')).join(', ')}`
-                        : `${t.designation}. No courses this term`
+                        ? `${t.designation ? `${t.designation}. ` : ''}${load.items.map((x) => x.course.code.replace('CSE ', '')).join(', ')}`
+                        : `${t.designation ? `${t.designation}. ` : ''}No courses this term`
                     }
                     right={
                       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -147,16 +147,18 @@ export function AddTeacherSheet({ visible, onClose, teacher }) {
       setName(teacher?.name || '');
       setEmail(teacher?.email || '');
       setPhone(teacher?.phone || '');
-      setDesignation(teacher?.designation || 'Lecturer');
+      setDesignation(teacher ? teacher.designation || '' : 'Lecturer');
     }
   }, [visible, teacher]);
 
   const save = () => {
-    if (!name.trim() || !email.trim()) {
+    // a new teacher needs an email (it becomes their login); an existing
+    // one may still be without it until the department has it
+    if (!name.trim() || (!teacher && !email.trim())) {
       Alert.alert('Name and email needed', 'Enter both the teacher’s name and email.');
       return;
     }
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+    if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) {
       Alert.alert('Check the email', 'That email address doesn’t look complete.');
       return;
     }
@@ -164,12 +166,12 @@ export function AddTeacherSheet({ visible, onClose, teacher }) {
       Alert.alert('Check the phone number', 'Enter the full mobile number, for example 01711-000000.');
       return;
     }
-    const clash = teachers.find((t) => t.email.toLowerCase() === email.trim().toLowerCase() && t.id !== teacher?.id);
+    const clash = email.trim() && teachers.find((t) => (t.email || '').toLowerCase() === email.trim().toLowerCase() && t.id !== teacher?.id);
     if (clash) {
       Alert.alert('Email already used', `${clash.name} already has this email.`);
       return;
     }
-    if (teacher) updateTeacher(teacher.id, { name: name.trim(), email: email.trim(), phone: phone.trim(), designation });
+    if (teacher) updateTeacher(teacher.id, { name: name.trim(), email: email.trim() || null, phone: phone.trim(), designation: designation || null });
     else addTeacher({ name, email, phone, designation });
     onClose();
   };

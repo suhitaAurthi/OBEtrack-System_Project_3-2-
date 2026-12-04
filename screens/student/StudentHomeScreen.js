@@ -10,6 +10,7 @@ import { ScoreTile, scoreColor, Empty } from '../../components/student/ui';
 import { buildNotices, fmtMark, itemLabel, overallStanding, recentMarks, upcomingTests } from '../../utils/results';
 import { attendanceStatus } from '../../utils/attendance';
 import { formatShort, relativeDay } from '../../utils/dates';
+import DeptNotices from '../../components/DeptNotices';
 
 export default function StudentHomeScreen({ navigation }) {
   const { student, myOfferings, project, logout } = useStudent();
@@ -57,6 +58,8 @@ export default function StudentHomeScreen({ navigation }) {
           color={standing ? scoreColor(standing.avg).color : C.ink}
         />
       </Card>
+
+      <DeptNotices />
 
       {notices.map((n, i) => (
         <TouchableOpacity key={i} activeOpacity={0.8} onPress={() => openCourse(n.offeringId)}>

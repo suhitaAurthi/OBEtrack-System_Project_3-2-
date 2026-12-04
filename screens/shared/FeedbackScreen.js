@@ -31,7 +31,7 @@ export default function FeedbackScreen() {
       {teacher && (
         <>
           <Label>Teacher</Label>
-          <Select value={teacher.id} options={faculty.map((f) => ({ value: f.id, label: f.name, sub: f.designation }))} onChange={setTeacherId} title="Teacher" />
+          <Select value={teacher.id} options={faculty.map((f) => ({ value: f.id, label: f.name, sub: f.designation || undefined }))} onChange={setTeacherId} title="Teacher" />
           <SectionTitle>{teacher.name}</SectionTitle>
           <FeedbackSummary key={teacher.id} entries={feedback} teacherId={teacher.id} offerings={theirs} />
         </>
