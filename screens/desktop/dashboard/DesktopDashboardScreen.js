@@ -132,7 +132,7 @@ export default function DesktopDashboardScreen({ navigation }) {
 
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: C.bg },
-  pad: { padding: 24, width: '100%', maxWidth: 1120, alignSelf: 'center' },
+  pad: { padding: 24, maxWidth: 1200 },
   top: { flexDirection: 'row', alignItems: 'stretch', marginBottom: 24 },
   card: { backgroundColor: C.card, borderRadius: 10, borderWidth: 1, borderColor: C.line, padding: 20 },
   teacher: { flex: 1.1, marginRight: 16 },
