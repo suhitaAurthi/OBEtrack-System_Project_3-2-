@@ -1,8 +1,3 @@
-// ProjectFiles — a project team's proposal, final report and GitHub link.
-// Team members upload (PDF or Word, up to 20 MB) and set the link; the
-// supervisor, coordinator and head open them. Online the files are kept on
-// the server and open through a short-lived link; offline they stay on the
-// phone that picked them.
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Linking, Platform } from 'react-native';
 import { useDepartment } from '../context/DepartmentContext';

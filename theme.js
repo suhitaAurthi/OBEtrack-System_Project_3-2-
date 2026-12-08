@@ -1,14 +1,3 @@
-// theme.js — the one look of OBEtrack.
-//
-// Every portal (head, coordinator, teacher, student) draws from the single
-// palette below: a cool chalk-paper page, navy ink text, chalkboard-green
-// actions, white cards with a hairline border.
-//
-// Two sets of names point at the same values, so both UI kits stay in step:
-//   C, RADIUS, SPACE, FONT        → components/ui.js     (teacher, student)
-//   colors, type, space, radius   → components/headUi.js (head, coordinator)
-// Change a colour here and every portal changes with it.
-
 const PALETTE = {
   ink: '#14213D', // titles, headings
   inkSoft: '#2A3A5C', // body text
@@ -34,14 +23,13 @@ const PALETTE = {
   violetSoft: '#E7E3F2',
 };
 
-// Course types (Theory / Lab / Project) look the same in every portal.
 export const typeColors = {
   Theory: { fg: '#2D4A7A', bg: '#DFE6F2' },
   Lab: { fg: '#1F6F5C', bg: '#DCEBE5' },
   Project: { fg: '#7A3E6B', bg: '#F0E1EC' },
 };
 
-// ─── Names used by components/ui.js (teacher and student portals) ─────────
+
 export const C = {
   ink: PALETTE.ink,
   text: PALETTE.inkSoft,
@@ -51,7 +39,7 @@ export const C = {
   lineStrong: PALETTE.lineStrong,
   bg: PALETTE.paper,
   card: PALETTE.surface,
-  // "blue" is the action colour: buttons, links, active tabs and chips.
+  
   blue: PALETTE.primary,
   blueSoft: PALETTE.primarySoft,
   blueFaint: PALETTE.primaryFaint,
@@ -74,7 +62,7 @@ export const RADIUS = { card: 10, input: 10, button: 10, chip: 999 };
 export const SPACE = { page: 20, gap: 10 };
 export const FONT = { title: 26, section: 15, body: 14, small: 12, label: 13 };
 
-// ─── Names used by components/headUi.js (head and coordinator portals) ────
+
 export const colors = {
   ink: PALETTE.ink,
   inkSoft: PALETTE.inkSoft,

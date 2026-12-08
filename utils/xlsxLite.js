@@ -122,6 +122,61 @@ export function fixFormulaCells(xml) {
     .replace(FORMULA_CELL, (whole, attrs, f, v) => (/\bt="/.test(attrs) || (v.trim() !== '' && Number.isFinite(Number(v))) ? whole : `<c${attrs}>${f}</c>`));
 }
 
+// setFormulaValues(xml, { D5: 67.8, D2: 'CO Attainment of CSE 3209' }) → xml
+// where those formula cells keep their formula and get a cached value.
+// Excel shows a formula's cached value until it recalculates, and it does not
+// recalculate in Protected View (every downloaded file opens there), in its
+// phone viewer or in file previews. A formula with no cached value shows as
+// an empty cell there. A cell that holds no formula is left alone.
+export function setFormulaValues(xml, values) {
+  const want = new Set(Object.keys(values));
+  if (!want.size) return xml;
+  return xml.replace(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, (whole, attrs, inner) => {
+    const r = /\br="([A-Z]+\d+)"/.exec(attrs);
+    if (!r || !want.has(r[1]) || !inner) return whole;
+    const f = /<f\b[^>]*?\/>|<f\b[^>]*>[\s\S]*?<\/f>/.exec(inner);
+    if (!f) return whole;
+    const v = values[r[1]];
+    const base = attrs.replace(/\s+t="[^"]*"/, '');
+    if (v == null || v === '') return `<c${base}>${f[0]}</c>`;
+    if (typeof v === 'number' && Number.isFinite(v)) return `<c${base}>${f[0]}<v>${v}</v></c>`;
+    return `<c${base} t="str">${f[0]}<v>${escapeXml(v)}</v></c>`;
+  });
+}
+
+// setChartCache(chartXml, valueOf, title) → chartXml
+// A chart keeps a copy of the numbers it plots (<c:numCache>) and shows that
+// copy until the workbook is recalculated. valueOf(sheet, addr) gives the
+// number for one cell of a series' range (Charts!$D$5:$I$5 → D5 … I5).
+// title(oldText) → new text for a title run, or null to keep it.
+export function setChartCache(xml, valueOf, title) {
+  let out = xml.replace(/<c:numRef>\s*<c:f>([^<]*)<\/c:f>\s*<c:numCache>([\s\S]*?)<\/c:numCache>\s*<\/c:numRef>/g, (whole, ref, cache) => {
+    const m = /^'?([^'!]+)'?!\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?$/.exec(unescapeXml(ref).trim());
+    if (!m) return whole;
+    const [, sheet, c1, r1, c2 = c1, r2 = r1] = m;
+    const addrs = [];
+    for (let r = Number(r1); r <= Number(r2); r += 1) {
+      for (let c = colToNum(c1); c <= colToNum(c2); c += 1) addrs.push(`${numToCol(c)}${r}`);
+    }
+    const fmt = /<c:formatCode>[\s\S]*?<\/c:formatCode>/.exec(cache);
+    const pts = addrs
+      .map((a, i) => {
+        const v = valueOf(sheet, a);
+        return typeof v === 'number' && Number.isFinite(v) ? `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>` : '';
+      })
+      .join('');
+    return `<c:numRef><c:f>${ref}</c:f><c:numCache>${fmt ? fmt[0] : '<c:formatCode>General</c:formatCode>'}<c:ptCount val="${addrs.length}"/>${pts}</c:numCache></c:numRef>`;
+  });
+  if (title) {
+    out = out.replace(/<c:title>[\s\S]*?<\/c:title>/g, (block) =>
+      block.replace(/<a:t>([^<]*)<\/a:t>/g, (whole, text) => {
+        const next = title(unescapeXml(text));
+        return next == null ? whole : `<a:t>${escapeXml(next)}</a:t>`;
+      }));
+  }
+  return out;
+}
+
 // ─── Reading ───────────────────────────────────────────────────────────────
 
 function sharedStrings(xml) {

@@ -6,13 +6,19 @@
 // Import reads the same input cells back, from a workbook exported here or
 // from one a teacher filled in by hand.
 //
-// Only input cells are written: allocations, weights, rolls and marks. All
-// results (COCalc, COAttainment, POCalc, Charts …) are computed by the
-// workbook's own formulas when it is opened.
+// Input cells are written: allocations, weights, rolls and marks. All results
+// (COCalc, COAttainment, POCalc, Charts …) are the workbook's own formulas,
+// recalculated by Excel when the file is opened for editing. The Charts sheet
+// and its eight charts also get the results as cached values (from the same
+// calculation the app shows, utils/obe.js), because the template stores the
+// charts with all-zero data: in Protected View, Excel on a phone, Google
+// Drive or a file preview, nothing is recalculated and the charts showed
+// their axes with no bars.
 
 import { CO_COUNT, MAX_STUDENTS, PO_COUNT, emptyLabBook, emptyTheoryBook, grid } from './obe';
 import { base64ToBytes, readZip, writeZip } from './zip';
-import { colsFrom, fixFormulaCells, patchSheet, readWorkbook } from './xlsxLite';
+import { colsFrom, fixFormulaCells, patchSheet, readWorkbook, setChartCache, setFormulaValues } from './xlsxLite';
+import { computeBook } from './obeBook';
 
 const FIRST_ROW = 32; // CT, Attn_Assign, LabActivity: first student row
 const SEC_FIRST_ROW = 17; // SectionA / SectionB
@@ -115,6 +121,33 @@ export function bookToCells(book, roster, heading) {
 }
 
 // exportWorkbook({ book, roster, heading }) → Uint8Array of the .xlsx
+// Charts!D2 is "CO Attainment of "&LEFT(D1,FIND(":",D1)-1), D1 the heading.
+function courseCode(heading) {
+  const h = String(heading || '');
+  const i = h.indexOf(':');
+  return (i > 0 ? h.slice(0, i) : h).trim();
+}
+
+// The Charts sheet's result cells, as the workbook's formulas work them out:
+//   D5:I5 / D6:I6 / D7:I7   CO achieved, unnormalised, equal weight (% of students)
+//   N5:Y5 / N6:Y6 / N7:Y7   PO achieved, unnormalised, equal weight
+// A CO or PO the course doesn't measure is 0, as the sheet's IF(ISNUMBER(..),..,0).
+export function chartCells(book, roster, heading) {
+  const { charts } = computeBook(book, roster);
+  const cells = { D1: heading || '', D2: `CO Attainment of ${courseCode(heading)}`, M2: `PO Attainment of ${courseCode(heading)}` };
+  const put = (cols, row, list) => cols.forEach((col, i) => {
+    const v = list[i];
+    cells[`${col}${row}`] = typeof v === 'number' && Number.isFinite(v) ? v : 0;
+  });
+  const CO_CHART_COLS = colsFrom('D', CO_COUNT);
+  const PO_CHART_COLS = colsFrom('N', PO_COUNT);
+  ['achieved', 'unnorm', 'eqwt'].forEach((k, i) => {
+    put(CO_CHART_COLS, 5 + i, charts.co[k]);
+    put(PO_CHART_COLS, 5 + i, charts.po[k]);
+  });
+  return cells;
+}
+
 export function exportWorkbook({ book, roster, heading }) {
   if (roster.length > MAX_STUDENTS) {
     throw new Error(`The department workbook holds ${MAX_STUDENTS} students; this course has ${roster.length}.`);
@@ -128,6 +161,21 @@ export function exportWorkbook({ book, roster, heading }) {
   Object.keys(cells).forEach((name) => {
     const path = TEMPLATE_SHEETS[name];
     changes[path] = patchSheet(zip.text(path), cells[name]);
+  });
+  // The Charts sheet's results and the charts' own copies of them.
+  const shown = chartCells(book, roster, heading);
+  changes[TEMPLATE_SHEETS.Charts] = setFormulaValues(changes[TEMPLATE_SHEETS.Charts] ?? zip.text(TEMPLATE_SHEETS.Charts), shown);
+  const code = courseCode(heading);
+  zip.names.filter((name) => /^xl\/charts\/chart\d+\.xml$/.test(name)).forEach((name) => {
+    changes[name] = setChartCache(
+      zip.text(name),
+      (sheet, addr) => (sheet === 'Charts' ? shown[addr] : undefined),
+      (text) => {
+        // the template's titles still name the course it was made from
+        if (!/Attainment of/.test(text)) return null;
+        return `${/^\s*PO\b/.test(text) ? 'PO' : 'CO'} Attainment of ${code}`;
+      }
+    );
   });
   // Every sheet, so Microsoft Excel opens the file without "repairing" it.
   Object.values(TEMPLATE_SHEETS).forEach((path) => {
