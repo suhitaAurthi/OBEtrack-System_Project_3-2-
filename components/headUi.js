@@ -1,6 +1,6 @@
 // ui.js
 // Shared building blocks for the admin portal.
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -191,7 +191,7 @@ export function Badge({ label, tone = 'neutral' }) {
 }
 
 export function initials(name = '') {
-  const parts = name.replace(/^(Dr\.|Md\.)\s*/g, '').split(' ').filter(Boolean);
+  const parts = name.replace(/^(?:(?:Mr|Mrs|Ms|Dr|Prof|Md|Engr)\.?\s+)+/i, '').split(' ').filter(Boolean);
   return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase();
 }
 
@@ -321,14 +321,40 @@ export function SearchBox({ value, onChangeText, placeholder }) {
   );
 }
 
-export function Stepper({ value, onChange, step = 1, min = 0, max = 100, suffix = '' }) {
+// − / + change the value by `step`; tapping the value lets you type it.
+export function Stepper({ value, onChange, step = 1, min = 0, max = 100, suffix = '', label }) {
+  const [text, setText] = useState(null); // null = not typing
+  const clamp = (v) => Math.max(min, Math.min(max, v));
+  const commit = () => {
+    const v = parseInt(String(text).replace(/[^0-9]/g, ''), 10);
+    if (!Number.isNaN(v)) onChange(clamp(v));
+    setText(null);
+  };
   return (
     <View style={styles.stepper}>
-      <TouchableOpacity onPress={() => onChange(Math.max(min, value - step))} style={styles.stepBtn} accessibilityRole="button" accessibilityLabel="Decrease">
+      <TouchableOpacity onPress={() => onChange(clamp(value - step))} style={styles.stepBtn} accessibilityRole="button" accessibilityLabel="Decrease">
         <Text style={styles.stepBtnText}>−</Text>
       </TouchableOpacity>
-      <Text style={styles.stepValue}>{value}{suffix}</Text>
-      <TouchableOpacity onPress={() => onChange(Math.min(max, value + step))} style={styles.stepBtn} accessibilityRole="button" accessibilityLabel="Increase">
+      {text !== null ? (
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          onBlur={commit}
+          onSubmitEditing={commit}
+          keyboardType="number-pad"
+          returnKeyType="done"
+          autoFocus
+          selectTextOnFocus
+          maxLength={3}
+          style={[styles.stepValue, styles.stepInput]}
+          accessibilityLabel={label ? `${label}, type a value from ${min} to ${max}` : `Type a value from ${min} to ${max}`}
+        />
+      ) : (
+        <TouchableOpacity onPress={() => setText(String(value))} accessibilityRole="button" accessibilityLabel={`${label ? `${label} ` : ''}${value}${suffix}, tap to type a value`}>
+          <Text style={[styles.stepValue, styles.stepTap]}>{value}{suffix}</Text>
+        </TouchableOpacity>
+      )}
+      <TouchableOpacity onPress={() => onChange(clamp(value + step))} style={styles.stepBtn} accessibilityRole="button" accessibilityLabel="Increase">
         <Text style={styles.stepBtnText}>+</Text>
       </TouchableOpacity>
     </View>
@@ -407,6 +433,9 @@ export const styles = StyleSheet.create({
   emptyBody: { fontSize: 13, color: colors.muted, textAlign: 'center', marginTop: 4, lineHeight: 19 },
   overlay: { flex: 1, backgroundColor: 'rgba(20, 33, 61, 0.45)' },
   sheetBox: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.lg,
     borderTopRightRadius: radius.lg,
@@ -446,4 +475,6 @@ export const styles = StyleSheet.create({
   stepBtn: { paddingHorizontal: 12, paddingVertical: 6 },
   stepBtnText: { fontSize: 18, fontWeight: '700', color: colors.primary },
   stepValue: { minWidth: 44, textAlign: 'center', fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
+  stepTap: { textDecorationLine: 'underline', textDecorationStyle: 'dotted', paddingVertical: 6 },
+  stepInput: { minWidth: 52, paddingVertical: 4, paddingHorizontal: 4, borderWidth: 1, borderColor: colors.primary, borderRadius: 6, backgroundColor: colors.surface, fontSize: 15 },
 });

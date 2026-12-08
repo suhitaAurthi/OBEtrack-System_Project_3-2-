@@ -16,7 +16,7 @@ export function scoreColor(pct) {
 
 export function initialsOf(name) {
   return name
-    .replace(/^(Dr\.|Md\.|Prof\.)\s*/i, '')
+    .replace(/^(?:(?:Mr|Mrs|Ms|Dr|Prof|Md|Engr)\.?\s+)+/i, '')
     .split(' ')
     .map((w) => w[0])
     .slice(0, 2)

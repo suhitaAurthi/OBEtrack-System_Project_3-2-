@@ -27,6 +27,7 @@ import { feedbackKey } from '../../utils/feedback';
 import { fmtMark, itemLabel } from '../../utils/results';
 import { classesNeeded, inGroup, periodLabel } from '../../utils/attendance';
 import { formatShort, relativeDay } from '../../utils/dates';
+import { usePullToRefresh } from '../../components/PullRefresh';
 
 const TABS = {
   theory: [
@@ -43,6 +44,7 @@ const TABS = {
 };
 
 export default function StudentCourseScreen({ route, navigation }) {
+  const refreshControl = usePullToRefresh();
   const { offeringId } = route.params;
   const { myOfferings, student } = useStudent();
   const { feedbackGiven } = useDepartment();
@@ -70,7 +72,7 @@ export default function StudentCourseScreen({ route, navigation }) {
   const teachers = o.teacherIds.map((id) => facultyById(id)?.name).filter(Boolean);
 
   return (
-    <ScrollView contentContainerStyle={s.container}>
+    <ScrollView contentContainerStyle={s.container} refreshControl={refreshControl}>
       <Card>
         <View style={s.rowBetween}>
           <Text style={s.code}>{o.code}</Text>

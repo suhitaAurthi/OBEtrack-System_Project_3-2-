@@ -4,7 +4,7 @@
 import React from 'react';
 import { View, Text, Alert, StyleSheet } from 'react-native';
 import { useAdmin } from '../context/AdminContext';
-import { DAYS, DAY_NAMES, periodByKey, teacherWeek } from '../data/routineUtils';
+import { DAYS, DAY_NAMES, periodByKey, slotTime, teacherWeek } from '../data/routineUtils';
 import { facultyById, headOfDepartment } from '../data/attendanceData';
 import { Section, Button } from './headUi';
 import { colors, space } from '../theme';
@@ -36,7 +36,7 @@ export default function MyTeaching({ navigation }) {
         {today.length ? (
           today.map((s) => (
             <View key={s.id} style={styles.line}>
-              <Text style={styles.time}>{periodByKey[s.period].time}</Text>
+              <Text style={styles.time}>{slotTime(s)}</Text>
               <Text style={styles.text}>{s.course.code}, {yearLabel(s.year)} {s.section}, {s.room}</Text>
             </View>
           ))

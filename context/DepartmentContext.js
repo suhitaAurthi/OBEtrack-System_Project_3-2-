@@ -16,20 +16,27 @@
 //   submitFeedback                                students (anonymous)
 //   setProjectMarks                               project supervisors
 //   setProjectGithub / uploadProjectDocument      project team members
+//   postDeptNotice / pinDeptNotice / deleteDeptNotice   head and coordinator
+//   saveObeTargets                                head
+//   setChecklistItem                              head (CO-PO mapping) / course teachers
+//   logActivity                                   head and coordinator portals
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 import {
   SEED_COORDINATOR_ID,
   SEED_FACULTY,
   SEED_OFFERINGS,
   isLive,
+  setBatches,
   setFaculty,
   setOfferings,
+  setServerStudents,
 } from '../data/attendanceData';
 import { clearRosterCache, getRoster } from '../utils/attendance';
 import { bookIdFor, newBook, seedDemoBooks } from '../utils/obeBook';
 import { feedbackKey, seedFeedback } from '../utils/feedback';
-import { seedProjectMarks } from '../utils/projects';
+import { seedProjectMarks, setServerTeams } from '../utils/projects';
 import { STORAGE_KEYS, keysWithPrefix, loadJson, loadMany, removeKeys, saveJson, saveMany } from '../utils/storage';
 import { nowLocalISO } from '../utils/dates';
 import * as API from '../utils/api';
@@ -43,7 +50,7 @@ function emptyState() {
   setFaculty([]);
   setOfferings([]);
   clearRosterCache();
-  return { faculty: [], coordinatorId: null, offerings: [], books: {}, feedback: [], feedbackGiven: {}, projectMarks: {}, projectInfo: {} };
+  return { faculty: [], coordinatorId: null, offerings: [], books: {}, feedback: [], feedbackGiven: {}, projectMarks: {}, projectInfo: {}, adminWorkspace: null, deptNotices: [], obeTargets: null, activity: [] };
 }
 
 function seedState() {
@@ -62,6 +69,10 @@ function seedState() {
     feedbackGiven: fb.given,
     projectMarks: seedProjectMarks(),
     projectInfo: {},
+    // online only (the offline demo keeps these inside the head / coordinator portal)
+    deptNotices: [],
+    obeTargets: null,
+    activity: [],
   };
 }
 
@@ -77,6 +88,24 @@ function reducer(state, action) {
     case 'ADD_TEACHER':
       return { ...state, faculty: [...state.faculty, action.teacher] };
 
+    case 'UPDATE_TEACHER':
+      return { ...state, faculty: state.faculty.map((f) => (f.id === action.teacher.id ? { ...f, ...action.teacher } : f)) };
+
+    case 'SET_OFFERINGS':
+      return { ...state, offerings: action.offerings };
+
+    case 'ADMIN_WORKSPACE':
+      return { ...state, adminWorkspace: action.workspace };
+
+    case 'DEPT_NOTICES':
+      return { ...state, deptNotices: action.fn(state.deptNotices || []) };
+
+    case 'OBE_TARGETS':
+      return { ...state, obeTargets: action.targets };
+
+    case 'ACTIVITY':
+      return { ...state, activity: [action.entry, ...(state.activity || [])].slice(0, 300) };
+
     case 'REMOVE_TEACHER': {
       const offerings = state.offerings.map((o) => {
         if (!o.teacherIds.includes(action.id)) return o;
@@ -90,7 +119,9 @@ function reducer(state, action) {
         ...state,
         faculty: state.faculty.filter((f) => f.id !== action.id),
         coordinatorId: state.coordinatorId === action.id ? null : state.coordinatorId,
-        offerings,
+        offerings: offerings.map((o) => (o.sectionTeachers
+          ? { ...o, sectionTeachers: { A: o.sectionTeachers.A.filter((t) => t !== action.id), B: o.sectionTeachers.B.filter((t) => t !== action.id) } }
+          : o)),
       };
     }
 
@@ -181,6 +212,14 @@ export function DepartmentProvider({ children }) {
   const [syncError, setSyncError] = useState(null);
   const [syncing, setSyncing] = useState(0);
   const [attendanceFeed, setAttendanceFeed] = useState({ rev: 0, sessions: [], warnings: [] });
+  // Where each course book's latest edit is: book id → { state, message, at }
+  //   state: 'pending' (waiting to be sent) | 'saving' | 'saved'
+  //          | 'retrying' (no connection; tried again shortly) | 'failed' (refused)
+  // For screens that show save progress (the desktop marks grid).
+  const [bookStatus, setBookStatus] = useState({});
+  const markBook = useCallback((id, state, message = null) => {
+    setBookStatus((m) => ({ ...m, [id]: { state, message, at: nowLocalISO() } }));
+  }, []);
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -199,10 +238,30 @@ export function DepartmentProvider({ children }) {
   const serverBooks = useRef({}); // id → book as the server last confirmed it
 
   const applyBootstrap = useCallback((data) => {
+    // A book with changes the server hasn't confirmed yet (a save waiting or
+    // retrying) keeps the local copy and its base, so a reload during an
+    // outage doesn't drop the teacher's marks; its save goes on as before.
+    const local = stateRef.current.books;
+    const unsaved = Object.keys(local).filter((id) => {
+      const base = serverBooks.current[id];
+      return base && base !== local[id] && diffBook(base, local[id]).length > 0;
+    });
     const books = {};
-    Object.keys(data.books || {}).forEach((id) => { books[id] = data.books[id]; });
-    serverBooks.current = { ...books };
+    const bases = {};
+    Object.keys(data.books || {}).forEach((id) => { books[id] = data.books[id]; bases[id] = data.books[id]; });
+    unsaved.forEach((id) => {
+      if (!books[id]) return; // no longer this login's course
+      books[id] = local[id];
+      bases[id] = serverBooks.current[id];
+    });
+    serverBooks.current = bases;
     DEFAULT_BOOKS.clear();
+    // the real batches, students and project teams (rosters are built from them)
+    setBatches(data.batches);
+    setServerStudents(data.students || []);
+    setServerTeams(data.projectTeams || []);
+    clearRosterCache();
+    BOOK_ROSTERS.clear();
     dispatch({
       type: 'HYDRATE',
       state: {
@@ -214,6 +273,10 @@ export function DepartmentProvider({ children }) {
         feedbackGiven: data.feedbackGiven || {},
         projectMarks: data.projectMarks || {},
         projectInfo: data.projectInfo || {},
+        adminWorkspace: data.adminWorkspace || null,
+        deptNotices: data.deptNotices || [],
+        obeTargets: data.obeTargets || null,
+        activity: data.activity || [],
       },
     });
     setAttendanceFeed((f) => ({ rev: f.rev + 1, sessions: data.sessions || [], warnings: data.warnings || [] }));
@@ -235,9 +298,11 @@ export function DepartmentProvider({ children }) {
 
   const logout = useCallback(async () => {
     if (!API.ONLINE) return;
+    Object.keys(bookTimers.current).forEach((id) => clearTimeout(bookTimers.current[id])); // eslint-disable-line no-use-before-define
     await API.logout(currentPushToken());
     setSession(null);
     serverBooks.current = {};
+    setBookStatus({});
     dispatch({ type: 'CLEAR' });
     setAttendanceFeed((f) => ({ rev: f.rev + 1, sessions: [], warnings: [] }));
   }, []);
@@ -256,7 +321,10 @@ export function DepartmentProvider({ children }) {
             if (alive) setSession({ user: me.user });
             if (me.user.role === 'student') registerForPush();
           } catch (e) {
-            await API.logout();
+            // Only a refused token ends the session. No connection or a server
+            // problem keeps it: the next start signs in again by itself.
+            if (e.status === 401) await API.logout();
+            else if (alive) setSyncError(e.message || "Can't reach the server.");
           }
         }
         if (alive) setReady(true);
@@ -279,19 +347,22 @@ export function DepartmentProvider({ children }) {
     return () => { alive = false; };
   }, [reload]);
 
+  // Offline: write the demo (only changed books) to this device's storage.
+  const persistOffline = useCallback(() => {
+    const { books, ...rest } = stateRef.current;
+    const changed = {};
+    Object.keys(books).forEach((id) => {
+      if (savedBooks.current[id] !== books[id]) changed[STORAGE_KEYS.bookPrefix + id] = books[id];
+    });
+    saveMany(changed).then((ok) => { if (ok) Object.keys(books).forEach((id) => { savedBooks.current[id] = books[id]; }); });
+    saveJson(STORAGE_KEYS.department, { schema: SCHEMA, state: rest, bookIds: Object.keys(books) });
+  }, []);
+
   useEffect(() => {
     if (!ready || API.ONLINE) return undefined;
-    const t = setTimeout(() => {
-      const { books, ...rest } = state;
-      const changed = {};
-      Object.keys(books).forEach((id) => {
-        if (savedBooks.current[id] !== books[id]) changed[STORAGE_KEYS.bookPrefix + id] = books[id];
-      });
-      saveMany(changed).then((ok) => { if (ok) Object.keys(books).forEach((id) => { savedBooks.current[id] = books[id]; }); });
-      saveJson(STORAGE_KEYS.department, { schema: SCHEMA, state: rest, bookIds: Object.keys(books) });
-    }, 600);
+    const t = setTimeout(persistOffline, 600);
     return () => clearTimeout(t);
-  }, [state, ready]);
+  }, [state, ready, persistOffline]);
 
   // Runs an online call; shows its error in the sync banner and rethrows.
   const call = useCallback(async (fn) => {
@@ -309,29 +380,48 @@ export function DepartmentProvider({ children }) {
   }, []);
 
   // ── book sync (online): send what changed, a moment after the last edit ──
+  // One save per book at a time: a second save waits for the first, so two
+  // requests for the same marks can never reach the server out of order.
+  // A save that can't get through (no connection, server error, too many
+  // requests) is kept and tried again; only a refusal (403 / 422 …) gives
+  // the server's copy back.
   const bookTimers = useRef({});
-  const flushBook = useCallback(async (id) => {
+  const flushRef = useRef(null); // flushBook, for the retry timer inside sendBook
+  const bookQueue = useRef({}); // id → the save running (or queued) for that book
+  const sendBook = useCallback(async (id, opts = {}) => {
     const current = stateRef.current.books[id];
     if (!current) return;
     const base = serverBooks.current[id];
     try {
       if (!base) {
-        await call(() => API.api('PUT', `/books/${encodeURIComponent(id)}`, { book: bookForServer(current) }));
+        markBook(id, 'saving');
+        await call(() => API.api('PUT', `/books/${encodeURIComponent(id)}`, { book: bookForServer(current) }, opts));
         serverBooks.current[id] = current;
+        if (stateRef.current.books[id] === current) markBook(id, 'saved');
         return;
       }
       const sets = diffBook(base, current);
-      if (!sets.length) return;
-      await call(() => API.api('PATCH', `/books/${encodeURIComponent(id)}`, { sets }));
-      // What was sent is now the server's copy; edits made meanwhile have
-      // their own timer and are diffed against it.
-      serverBooks.current[id] = current;
-    } catch (e) {
-      if (e.status === 0) {
-        // offline for a moment: try again shortly, nothing is lost meanwhile
-        bookTimers.current[id] = setTimeout(() => flushBook(id), 5000);
+      if (!sets.length) {
+        if (stateRef.current.books[id] === current) markBook(id, 'saved');
         return;
       }
+      markBook(id, 'saving');
+      await call(() => API.api('PATCH', `/books/${encodeURIComponent(id)}`, { sets }, opts));
+      // What was sent is now the server's copy; edits made meanwhile are
+      // diffed against it by the next save in the queue.
+      serverBooks.current[id] = current;
+      if (stateRef.current.books[id] === current) markBook(id, 'saved');
+    } catch (e) {
+      if (API.isRetryable(e)) {
+        // offline for a moment, or the server had a problem: nothing is lost,
+        // the same changes are sent again shortly (sending them twice is harmless)
+        markBook(id, 'retrying', e.message);
+        clearTimeout(bookTimers.current[id]);
+        bookTimers.current[id] = setTimeout(() => flushRef.current(id), 5000);
+        return;
+      }
+      markBook(id, 'failed', e.message || 'The server refused the change.');
+      if (e.status === 401) return; // signed out: keep the local copy (the screen shows the marks in red)
       // refused (permissions, validation): show the server's copy again
       try {
         const res = await API.api('GET', `/books/${encodeURIComponent(id)}`);
@@ -341,15 +431,113 @@ export function DepartmentProvider({ children }) {
         // keep the local copy; the banner already says what happened
       }
     }
-  }, [call]);
+  }, [call, markBook]);
+
+  const flushBook = useCallback((id, opts) => {
+    const prev = bookQueue.current[id] || Promise.resolve();
+    const run = prev.then(() => sendBook(id, opts));
+    bookQueue.current[id] = run;
+    run.then(() => { if (bookQueue.current[id] === run) delete bookQueue.current[id]; });
+    return run;
+  }, [sendBook]);
+  flushRef.current = flushBook;
 
   const updateBook = useCallback((offering, fn, by) => {
     const id = bookIdFor(offering);
     dispatch({ type: 'UPDATE_BOOK', id, base: defaultBook(offering), fn, at: nowLocalISO(), by: by || null });
-    if (!API.ONLINE) return;
+    if (!API.ONLINE) {
+      markBook(id, 'saved'); // kept on this device (written a moment later)
+      return;
+    }
+    markBook(id, 'pending');
     clearTimeout(bookTimers.current[id]);
     bookTimers.current[id] = setTimeout(() => flushBook(id), 700);
-  }, [flushBook]);
+  }, [flushBook, markBook]);
+
+  // Books with changes the server hasn't confirmed (online), or not yet
+  // written to this device (offline).
+  const unsavedBookIds = useCallback(() => {
+    const { books } = stateRef.current;
+    return Object.keys(books).filter((id) => {
+      if (!API.ONLINE) return savedBooks.current[id] !== books[id];
+      const base = serverBooks.current[id];
+      return !base || (base !== books[id] && diffBook(base, books[id]).length > 0);
+    });
+  }, []);
+
+  // Screens that hold typed marks of their own (the desktop grid) register a
+  // function that hands them to the book; flushBooks calls them first.
+  const editors = useRef(new Set());
+  const registerEditor = useCallback((commitFn) => {
+    editors.current.add(commitFn);
+    return () => editors.current.delete(commitFn);
+  }, []);
+
+  // Save everything now (before signing out): → ids still not saved.
+  const flushBooks = useCallback(async (timeoutMs = 10000) => {
+    let handed = false;
+    editors.current.forEach((fn) => { if (fn()) handed = true; });
+    if (handed) await new Promise((r) => setTimeout(r, 50)); // let the store take the handed-over marks
+    if (!API.ONLINE) {
+      persistOffline();
+      return [];
+    }
+    const ids = unsavedBookIds();
+    if (!ids.length) return [];
+    ids.forEach((id) => clearTimeout(bookTimers.current[id]));
+    await Promise.race([
+      Promise.all(ids.map((id) => flushBook(id).catch(() => {}))),
+      new Promise((r) => setTimeout(r, timeoutMs)),
+    ]);
+    // a save that failed set a retry timer: signing out stops it
+    return unsavedBookIds();
+  }, [flushBook, persistOffline, unsavedBookIds]);
+
+  // ── web only: a browser tab can be refreshed or closed while a save is
+  // still waiting (the short delays above). Send it at once when the tab is
+  // hidden or left, with keepalive so the browser finishes the request after
+  // the page is gone; online, also ask the browser to confirm leaving while
+  // the server hasn't confirmed the change. (Leaving can't wait for an
+  // answer, so the prompt is what protects a save that then fails.)
+  // Phones never run this.
+  useEffect(() => {
+    // (not before the saved data has loaded, or the demo seed would be saved over it)
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !ready) return undefined;
+    const sent = new Map(); // book id → the copy sent from here
+    const flushNow = () => {
+      const ids = unsavedBookIds();
+      if (!ids.length) return false;
+      if (!API.ONLINE) {
+        persistOffline(); // browser storage is written at once
+        return false;
+      }
+      const { books } = stateRef.current;
+      ids.forEach((id) => {
+        if (sent.get(id) === books[id]) return; // this exact copy is already on its way
+        sent.set(id, books[id]);
+        clearTimeout(bookTimers.current[id]);
+        flushBook(id, { keepalive: true });
+      });
+      return true;
+    };
+    const onBeforeUnload = (e) => {
+      if (flushNow()) {
+        e.preventDefault();
+        e.returnValue = ''; // older browsers need this to show the prompt
+      }
+    };
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') flushNow();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    window.addEventListener('pagehide', flushNow);
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      window.removeEventListener('pagehide', flushNow);
+      document.removeEventListener('visibilitychange', onHide);
+    };
+  }, [ready, flushBook, persistOffline, unsavedBookIds]);
 
   // ── head ──────────────────────────────────────────────────────────────
   const addTeacher = useCallback(async ({ name, email, phone, designation }) => {
@@ -372,6 +560,107 @@ export function DepartmentProvider({ children }) {
   const setCoordinator = useCallback(async (id) => {
     if (API.ONLINE) await call(() => API.api('PUT', '/settings/coordinator', { teacherId: id }));
     dispatch({ type: 'SET_COORDINATOR', id });
+  }, [call]);
+
+  // Head: a teacher's details or "on leave".
+  const updateTeacher = useCallback(async (id, patch) => {
+    if (API.ONLINE) {
+      const res = await call(() => API.api('PATCH', `/teachers/${id}`, patch));
+      dispatch({ type: 'UPDATE_TEACHER', teacher: res.teacher });
+      return res.teacher;
+    }
+    dispatch({ type: 'UPDATE_TEACHER', teacher: { id, ...patch } });
+    return { id, ...patch };
+  }, [call]);
+
+  // KUET: the two teachers of a theory course choose who takes Part 1
+  // (term-final Section A) and Part 2 (Section B).
+  const setOfferingParts = useCallback(async (offeringId, parts) => {
+    if (API.ONLINE) {
+      const res = await call(() => API.api('PUT', `/offerings/${encodeURIComponent(offeringId)}/parts`, parts));
+      dispatch({ type: 'SAVE_OFFERING', offering: res.offering });
+      return res.offering;
+    }
+    const o = stateRef.current.offerings.find((x) => x.id === offeringId);
+    if (o) dispatch({ type: 'SAVE_OFFERING', offering: { ...o, parts } });
+    return o;
+  }, [call]);
+
+  // Department notices (head / coordinator post; teachers and students read
+  // the ones meant for them), online only.
+  const postDeptNotice = useCallback(async (notice) => {
+    const res = await call(() => API.api('POST', '/dept-notices', notice));
+    dispatch({ type: 'DEPT_NOTICES', fn: (list) => [res.notice, ...list] });
+    return res.notice;
+  }, [call]);
+
+  const pinDeptNotice = useCallback(async (id, pinned) => {
+    const res = await call(() => API.api('PATCH', `/dept-notices/${id}`, { pinned }));
+    dispatch({ type: 'DEPT_NOTICES', fn: (list) => list.map((n) => (n.id === id ? res.notice : n)) });
+  }, [call]);
+
+  const deleteDeptNotice = useCallback(async (id) => {
+    await call(() => API.api('DELETE', `/dept-notices/${id}`));
+    dispatch({ type: 'DEPT_NOTICES', fn: (list) => list.filter((n) => n.id !== id) });
+  }, [call]);
+
+  // OBE and workload targets (head), online only.
+  const saveObeTargets = useCallback(async (targets) => {
+    const res = await call(() => API.api('PUT', '/admin/targets', targets));
+    dispatch({ type: 'OBE_TARGETS', targets: res.targets });
+    return res.targets;
+  }, [call]);
+
+  // OBE checklist of a course: the head approves the CO-PO mapping, the
+  // course's teachers tick the rest. Offline it stays on this device.
+  const setChecklistItem = useCallback(async (offeringId, key, done) => {
+    if (API.ONLINE) {
+      const res = await call(() => API.api('PUT', `/offerings/${encodeURIComponent(offeringId)}/checklist`, { key, done }));
+      dispatch({ type: 'SAVE_OFFERING', offering: res.offering });
+      if (res.entry) dispatch({ type: 'ACTIVITY', entry: res.entry });
+      return res.offering;
+    }
+    const o = stateRef.current.offerings.find((x) => x.id === offeringId);
+    if (!o) return null;
+    const next = { ...o, checklist: { ...(o.checklist || {}), [key]: { done, by: 'You', at: new Date().toISOString() } } };
+    dispatch({ type: 'SAVE_OFFERING', offering: next });
+    return next;
+  }, [call]);
+
+  // One line of the portals' activity log (the server names who did it).
+  const logActivity = useCallback(async (text) => {
+    const res = await call(() => API.api('POST', '/admin/activity', { text }));
+    dispatch({ type: 'ACTIVITY', entry: res.entry });
+    return res.entry;
+  }, [call]);
+
+  // Head and coordinator portals (context/AdminContext.js), online only.
+  // The coordinator's working copy: save it, based on `version`. A 409 means
+  // someone else saved first; the server's copy is taken and the error is
+  // passed on so the portal can say so.
+  const saveAdminWorkspace = useCallback(async (payload) => {
+    try {
+      const res = await call(() => API.api('PUT', '/admin/workspace', payload));
+      dispatch({ type: 'ADMIN_WORKSPACE', workspace: res.workspace });
+      return res.workspace;
+    } catch (e) {
+      if (e.status === 409 && e.body && e.body.workspace) dispatch({ type: 'ADMIN_WORKSPACE', workspace: e.body.workspace });
+      throw e;
+    }
+  }, [call]);
+
+  // Head approves: the approved teachers and routine go into the offerings
+  // (what teachers and students see) together with the working copy.
+  const applyAdminChanges = useCallback(async (payload) => {
+    try {
+      const res = await call(() => API.api('POST', '/admin/apply', payload));
+      dispatch({ type: 'SET_OFFERINGS', offerings: res.offerings });
+      dispatch({ type: 'ADMIN_WORKSPACE', workspace: res.workspace });
+      return res;
+    } catch (e) {
+      if (e.status === 409 && e.body && e.body.workspace) dispatch({ type: 'ADMIN_WORKSPACE', workspace: e.body.workspace });
+      throw e;
+    }
   }, [call]);
 
   // Coordinator: every change goes (back) to the head as a proposal.
@@ -480,18 +769,32 @@ export function DepartmentProvider({ children }) {
       attendanceFeed,
       liveOfferings: state.offerings.filter(isLive),
       bookFor: (offering) => state.books[bookIdFor(offering)] || defaultBook(offering),
+      bookStatusFor: (offering) => bookStatus[bookIdFor(offering)] || null,
+      bookStatus, // id → { state, message, at } of every book edited in this session
       rosterFor: (offering) => bookRoster(state.offerings, offering),
       login,
       logout,
       reload,
       call,
       addTeacher,
+      updateTeacher,
       removeTeacher,
       setCoordinator,
+      saveAdminWorkspace,
+      applyAdminChanges,
+      setOfferingParts,
+      postDeptNotice,
+      pinDeptNotice,
+      deleteDeptNotice,
+      saveObeTargets,
+      setChecklistItem,
+      logActivity,
       saveOffering,
       deleteOffering,
       reviewOffering,
       updateBook,
+      flushBooks,
+      registerEditor,
       submitFeedback,
       setProjectMarks,
       setProjectGithub,
@@ -499,7 +802,7 @@ export function DepartmentProvider({ children }) {
       documentUrl,
       resetDemo,
     }),
-    [state, ready, session, syncError, syncing, attendanceFeed, login, logout, reload, call, addTeacher, removeTeacher, setCoordinator, saveOffering, deleteOffering, reviewOffering, updateBook, submitFeedback, setProjectMarks, setProjectGithub, uploadProjectDocument, documentUrl, resetDemo]
+    [state, bookStatus, ready, session, syncError, syncing, attendanceFeed, login, logout, reload, call, addTeacher, updateTeacher, removeTeacher, setCoordinator, saveAdminWorkspace, applyAdminChanges, setOfferingParts, postDeptNotice, pinDeptNotice, deleteDeptNotice, saveObeTargets, setChecklistItem, logActivity, saveOffering, deleteOffering, reviewOffering, updateBook, flushBooks, registerEditor, submitFeedback, setProjectMarks, setProjectGithub, uploadProjectDocument, documentUrl, resetDemo]
   );
 
   return <DepartmentContext.Provider value={value}>{children}</DepartmentContext.Provider>;
@@ -512,19 +815,28 @@ export function useDepartment() {
 }
 
 // The book of one offering plus its students and a writer bound to it.
+// status: where the latest edit of this book is (see bookStatus above).
 export function useBook(offering) {
-  const { bookFor, rosterFor, updateBook } = useDepartment();
+  const { bookFor, bookStatusFor, rosterFor, updateBook } = useDepartment();
   const book = bookFor(offering);
   const roster = rosterFor(offering);
   const update = useCallback((fn, by) => updateBook(offering, fn, by), [updateBook, offering]);
-  return { book, roster, update };
+  return { book, roster, update, status: bookStatusFor(offering) };
 }
 
 // Sign out and go back to the login screen (online: also ends the session).
+// Unsaved marks are sent first; on the web, if some still can't be saved
+// (no connection), the teacher is asked before they are dropped.
 export function useSignOut(navigation) {
-  const { logout } = useDepartment();
+  const { logout, flushBooks } = useDepartment();
   return useCallback(async () => {
+    const left = await flushBooks();
+    if (left.length && Platform.OS === 'web' && typeof window !== 'undefined' && window.confirm) {
+      const n = left.length;
+      const ok = window.confirm(`${n} course${n === 1 ? ' has' : 's have'} marks the server hasn't saved yet (no connection). If you log out now they are lost. Log out anyway?`);
+      if (!ok) return;
+    }
     await logout();
     navigation.replace('Login');
-  }, [logout, navigation]);
+  }, [logout, flushBooks, navigation]);
 }

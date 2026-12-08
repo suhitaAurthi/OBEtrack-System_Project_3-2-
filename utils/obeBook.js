@@ -380,7 +380,7 @@ function seedFinal(book, roster, theoryCos) {
 }
 
 // plan: see DEMO_PLANS below.
-function buildDemoBook(base, plan, roster) {
+export function buildDemoBook(base, plan, roster) {
   const book = newBook(base);
   const today = todayISO();
   const nCo = book.cos.length;

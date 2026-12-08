@@ -37,21 +37,23 @@ export default function StudentTeacherScreen({ route, navigation }) {
       <Card style={s.head}>
         <Avatar name={teacher.name} size={72} />
         <Text style={s.name}>{teacher.name}</Text>
-        <Text style={s.sub}>{teacher.designation}</Text>
-        <Text style={s.sub}>Department of Computer Science & Engineering, KUET</Text>
-        <Button
-          small
-          kind="secondary"
-          title={`Email ${teacher.email}`}
-          onPress={() => Linking.openURL(`mailto:${teacher.email}`).catch(() => {})}
-          style={{ marginTop: 12 }}
-        />
+        {teacher.designation ? <Text style={s.sub}>{teacher.designation}</Text> : null}
+        <Text style={s.sub}>Department of Computer Science and Engineering, KUET</Text>
+        {teacher.email ? (
+          <Button
+            small
+            kind="secondary"
+            title={`Email ${teacher.email}`}
+            onPress={() => Linking.openURL(`mailto:${teacher.email}`).catch(() => {})}
+            style={{ marginTop: 12 }}
+          />
+        ) : null}
       </Card>
 
       <SectionTitle>Contact</SectionTitle>
       <Card style={{ paddingVertical: 4 }}>
-        <InfoRow label="Email" value={teacher.email} />
-        <InfoRow label="Office" value={extra.office || '—'} />
+        <InfoRow label="Email" value={teacher.email || '—'} />
+        <InfoRow label="Office" value={teacher.office || extra.office || '—'} />
         <InfoRow label="Consultation hours" value={extra.consultation || '—'} last />
       </Card>
 

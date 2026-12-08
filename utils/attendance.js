@@ -9,6 +9,7 @@ import {
   groupsFor,
   labGroupOfSerial,
   sectionOfSerial,
+  serverRolls,
   studentName,
 } from '../data/attendanceData';
 import { addDays, daysBetween, formatShort, todayISO, weekdayOf } from './dates';
@@ -28,8 +29,11 @@ export function getRoster(offering) {
   if (rosterCache[offering.id]) return rosterCache[offering.id];
   const batch = BATCHES.find((b) => b.id === offering.batchId);
   const list = [];
-  for (let s = 1; batch && s <= batch.size; s += 1) {
-    const roll = `${batch.rollPrefix}${String(s).padStart(3, '0')}`;
+  // online: the batch's real students; offline: serials 1…size of the demo
+  const real = serverRolls(offering.batchId);
+  const rolls = real || Array.from({ length: batch ? batch.size : 0 }, (_, i) => `${batch.rollPrefix}${String(i + 1).padStart(3, '0')}`);
+  rolls.forEach((roll) => {
+    const s = Number(roll.slice(-3));
     list.push({
       roll,
       serial: s,
@@ -39,7 +43,7 @@ export function getRoster(offering) {
       section: sectionOfSerial(s),
       labGroup: labGroupOfSerial(s),
     });
-  }
+  });
   (offering.extraRolls || []).forEach((roll) => {
     const serial = Number(roll.slice(-3));
     list.push({

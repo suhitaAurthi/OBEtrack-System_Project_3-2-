@@ -8,8 +8,10 @@ import { Avatar, Empty, RatingPill, scoreColor } from '../../components/student/
 import { CO_PASS_PCT } from '../../data/studentData';
 import { fmtMark } from '../../utils/results';
 import ProjectFiles from '../../components/ProjectFiles';
+import { usePullToRefresh } from '../../components/PullRefresh';
 
 export default function StudentProjectScreen({ navigation }) {
+  const refreshControl = usePullToRefresh();
   const { project: p, student } = useStudent();
 
   if (!p) {
@@ -30,7 +32,7 @@ export default function StudentProjectScreen({ navigation }) {
   const openUrl = (url) => Linking.openURL(url).catch(() => {});
 
   return (
-    <ScrollView contentContainerStyle={s.container}>
+    <ScrollView contentContainerStyle={s.container} refreshControl={refreshControl}>
       <Card>
         <View style={s.rowBetween}>
           <Text style={s.code}>
@@ -115,7 +117,7 @@ export default function StudentProjectScreen({ navigation }) {
             <Avatar name={p.supervisor.name} size={34} color={C.blue} />
             <View style={{ marginLeft: 10, flex: 1 }}>
               <Text style={s.memberName}>{p.supervisor.name}</Text>
-              <Text style={s.small}>Supervisor · {p.supervisor.designation}</Text>
+              <Text style={s.small}>{['Supervisor', p.supervisor.designation].filter(Boolean).join(' · ')}</Text>
             </View>
             <Text style={s.chevron}>›</Text>
           </TouchableOpacity>

@@ -15,10 +15,12 @@ import { Section, Row, ProgressBar, Button } from '../../components/headUi';
 import { ReviewSheet } from '../../components/Review';
 import MyTeaching from '../../components/MyTeaching';
 import { colors, space, radius } from '../../theme';
+import { usePullToRefresh } from '../../components/PullRefresh';
 
 export default function HomeScreen({ navigation }) {
+  const refreshControl = usePullToRefresh();
   const {
-    years, teachers, teachersById, running, clashes, loads, duties, checklist,
+    years, teachers, teachersById, running, clashes, loads, duties, checklist, sessionLabel,
     settings, activity, notices, logout, pending, coordinatorTeacher, me, suggestions,
   } = useAdmin();
   const [suggesting, setSuggesting] = useState(false);
@@ -131,7 +133,7 @@ export default function HomeScreen({ navigation }) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.paper }}>
       <SafeAreaView edges={['top']} style={{ backgroundColor: colors.ink }} />
-      <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} refreshControl={refreshControl}>
         <View style={styles.band}>
           <View style={styles.bandTop}>
             <Text style={styles.bandKicker} numberOfLines={1}>{me?.name || DEPARTMENT.university}, Head of Department</Text>
@@ -145,9 +147,9 @@ export default function HomeScreen({ navigation }) {
               </TouchableOpacity>
             </View>
           </View>
-          <Text style={styles.bandTitle}>Computer Science and Engineering</Text>
+          <Text style={styles.bandTitle}>Department of Computer Science and Engineering</Text>
           <Text style={styles.bandSub}>
-            Session {DEPARTMENT.session}. {teachers.length} teachers, {running.length} courses running across four years.
+            Session {sessionLabel}. {teachers.length} teachers, {running.length} courses running across four years.
           </Text>
         </View>
 
@@ -165,7 +167,7 @@ export default function HomeScreen({ navigation }) {
           )}
         </Section>
         <View style={styles.approveRow}>
-          <Button small variant="soft" icon="megaphone" label={`Suggest to ${coordName.split(' ')[0]}`} onPress={() => setSuggesting(true)} style={{ flex: 1 }} />
+          <Button small variant="soft" icon="megaphone" label={`Suggest to ${coordName.replace(/^(?:(?:Mr|Mrs|Ms|Dr|Prof|Md|Engr)\.?\s+)+/i, '').split(' ')[0]}`} onPress={() => setSuggesting(true)} style={{ flex: 1 }} />
           <Button small variant="secondary" label={openNotes ? `Your notes (${openNotes} open)` : 'Your notes'} onPress={() => navigation.navigate('Approvals', { tab: 'notes' })} style={{ flex: 1 }} />
         </View>
 

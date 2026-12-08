@@ -20,6 +20,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { setStatusBarStyle } from 'expo-status-bar';
 import Icon from './Icon';
 import { C, RADIUS, SPACE, FONT, typeColors } from '../theme';
+import { MARK_MAX_LENGTH, cleanMarkText, readMark } from '../utils/marks/markRules';
+import { usePullToRefresh } from './PullRefresh';
 
 export { C, RADIUS, SPACE, FONT };
 
@@ -39,10 +41,18 @@ export const STATUS_COLORS = {
 // ─── Page scaffolding ──────────────────────────────────────────────────────
 
 // A scrolling page with the standard padding. Use on every screen.
-export function Screen({ children, style, scroll = true, ...rest }) {
+// Swipe down to reload from the server; refresh={false} on editing pages.
+export function Screen({ children, style, scroll = true, refresh = true, ...rest }) {
+  const refreshControl = usePullToRefresh();
   if (!scroll) return <View style={[s.page, s.pagePad, style]}>{children}</View>;
   return (
-    <ScrollView style={s.page} contentContainerStyle={[s.pagePad, style]} keyboardShouldPersistTaps="handled" {...rest}>
+    <ScrollView
+      style={s.page}
+      contentContainerStyle={[s.pagePad, style]}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={refresh ? refreshControl : undefined}
+      {...rest}
+    >
       {children}
     </ScrollView>
   );
@@ -295,6 +305,10 @@ export function Input({ style, ...props }) {
   return <TextInput style={[s.input, style]} placeholderTextColor={C.faint} {...props} />;
 }
 
+// The rules of MarkInput (utils/marks/markRules.js), also used by the
+// desktop marks grid and paste.
+export { MARK_MAX_LENGTH, cleanMarkText, readMark };
+
 // A small numeric box for a mark. Shows red while the value is over `max`.
 export function MarkInput({ value, onChange, max, width = 54, placeholder = '–', editable = true, style }) {
   const [text, setText] = useState(null); // text while the box is being edited
@@ -310,13 +324,12 @@ export function MarkInput({ value, onChange, max, width = 54, placeholder = '–
       placeholderTextColor={C.faint}
       keyboardType="decimal-pad"
       selectTextOnFocus
-      maxLength={6}
+      maxLength={MARK_MAX_LENGTH}
       onChangeText={(t) => {
-        const clean = t.replace(',', '.').replace(/[^0-9.]/g, '');
+        const clean = cleanMarkText(t);
         setText(clean);
-        if (clean.trim() === '') return onChange(null);
-        const n = Number(clean);
-        if (Number.isFinite(n) && n >= 0 && (max == null || n <= max)) onChange(n);
+        const m = readMark(clean, max);
+        if (m.ok) onChange(m.value);
         return undefined;
       }}
       onBlur={() => setText(null)}
@@ -589,7 +602,7 @@ const s = StyleSheet.create({
   selectText: { flex: 1, fontSize: FONT.body, color: C.ink },
   selectCaret: { fontSize: 14, color: C.muted, marginLeft: 8 },
   backdrop: { flex: 1, backgroundColor: 'rgba(20,33,61,0.45)', justifyContent: 'center', padding: 24 },
-  sheet: { backgroundColor: '#fff', borderRadius: 12, padding: 14, maxHeight: '80%' },
+  sheet: { backgroundColor: '#fff', borderRadius: 12, padding: 14, maxHeight: '80%', width: '100%', maxWidth: 520, alignSelf: 'center' },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   sheetTitle: { fontSize: 16, fontWeight: '700', color: C.ink, flex: 1 },
   sheetClose: { color: C.blue, fontWeight: '700' },

@@ -6,11 +6,13 @@ import { FlatList, Text, View, StyleSheet } from 'react-native';
 import { useAdmin, timeAgo } from '../../context/AdminContext';
 import { EmptyState } from '../../components/headUi';
 import { colors, space, radius } from '../../theme';
+import { usePullToRefresh } from '../../components/PullRefresh';
 
 export default function ActivityScreen() {
+  const refreshControl = usePullToRefresh();
   const { activity } = useAdmin();
   return (
-    <FlatList
+    <FlatList refreshControl={refreshControl}
       style={{ flex: 1, backgroundColor: colors.paper }}
       contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl }}
       data={activity}

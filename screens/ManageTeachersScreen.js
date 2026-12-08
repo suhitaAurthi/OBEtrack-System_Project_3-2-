@@ -1,5 +1,5 @@
 // ManageTeachersScreen.js
-// Head's Teachers tab. Two views: the teacher list (add, call, open a
+// Head's Teachers tab. Two views: the teacher list (add, email, open a
 // profile) and the department duties (set by the coordinator; the head
 // reviews them).
 import React, { useEffect, useMemo, useState } from 'react';
@@ -7,14 +7,16 @@ import { View, Text, ScrollView, Alert, StyleSheet } from 'react-native';
 import { useAdmin } from '../context/AdminContext';
 import { DESIGNATIONS } from '../data/mockData';
 import DutiesView from '../components/DutiesView';
-import { callTeacher } from '../components/Review';
+import { emailTeacher } from '../components/Review';
 import {
   Screen, PageHeader, Segmented, SearchBox, Section, Row, Avatar, Badge, Chip,
   Button, Sheet, Field, IconButton, ProgressBar, EmptyState,
 } from '../components/headUi';
 import { colors, space } from '../theme';
+import { usePullToRefresh } from '../components/PullRefresh';
 
 export default function ManageTeachersScreen({ navigation, route }) {
+  const refreshControl = usePullToRefresh();
   const { teachers, loads, settings, duties, headTeacher, coordinatorTeacher, pending } = useAdmin();
   const [tab, setTab] = useState('teachers');
   const [query, setQuery] = useState('');
@@ -37,7 +39,7 @@ export default function ManageTeachersScreen({ navigation, route }) {
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
     const strip = (n) => n.replace(/^(Dr\.|Md\.)\s*/, '');
-    const filtered = teachers.filter((t) => `${t.name} ${t.designation} ${t.email} ${t.phone || ''}`.toLowerCase().includes(q));
+    const filtered = teachers.filter((t) => `${t.name} ${t.designation || ''} ${t.email || ''} ${t.phone || ''}`.toLowerCase().includes(q));
     return [...filtered].sort((a, b) =>
       sort === 'load' ? (loads[b.id]?.hours || 0) - (loads[a.id]?.hours || 0) : strip(a.name).localeCompare(strip(b.name))
     );
@@ -67,9 +69,9 @@ export default function ManageTeachersScreen({ navigation, route }) {
       />
 
       {tab === 'teachers' ? (
-        <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} refreshControl={refreshControl} keyboardShouldPersistTaps="handled">
           <View style={{ marginTop: space.md }}>
-            <SearchBox value={query} onChangeText={setQuery} placeholder="Search by name, designation or phone" />
+            <SearchBox value={query} onChangeText={setQuery} placeholder="Search by name, designation or email" />
           </View>
           <View style={styles.sortRow}>
             <Text style={{ fontSize: 12.5, color: colors.muted }}>Sort by</Text>
@@ -92,8 +94,8 @@ export default function ManageTeachersScreen({ navigation, route }) {
                     title={t.name}
                     subtitle={
                       load.items.length
-                        ? `${t.designation}. ${load.items.map((x) => x.course.code.replace('CSE ', '')).join(', ')}`
-                        : `${t.designation}. No courses this term`
+                        ? `${t.designation ? `${t.designation}. ` : ''}${load.items.map((x) => x.course.code.replace('CSE ', '')).join(', ')}`
+                        : `${t.designation ? `${t.designation}. ` : ''}No courses this term`
                     }
                     right={
                       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -110,7 +112,7 @@ export default function ManageTeachersScreen({ navigation, route }) {
                             </>
                           )}
                         </View>
-                        <IconButton name="phone" color={colors.primary} label={`Call ${t.name}`} onPress={() => callTeacher(t)} style={{ marginLeft: 4 }} />
+                        <IconButton name="mail" color={t.email ? colors.primary : colors.faint} label={`Email ${t.name}`} onPress={() => emailTeacher(t)} style={{ marginLeft: 4 }} />
                       </View>
                     }
                     chevron={false}
@@ -147,16 +149,18 @@ export function AddTeacherSheet({ visible, onClose, teacher }) {
       setName(teacher?.name || '');
       setEmail(teacher?.email || '');
       setPhone(teacher?.phone || '');
-      setDesignation(teacher?.designation || 'Lecturer');
+      setDesignation(teacher ? teacher.designation || '' : 'Lecturer');
     }
   }, [visible, teacher]);
 
   const save = () => {
-    if (!name.trim() || !email.trim()) {
+    // a new teacher needs an email (it becomes their login); an existing
+    // one may still be without it until the department has it
+    if (!name.trim() || (!teacher && !email.trim())) {
       Alert.alert('Name and email needed', 'Enter both the teacher’s name and email.');
       return;
     }
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+    if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) {
       Alert.alert('Check the email', 'That email address doesn’t look complete.');
       return;
     }
@@ -164,12 +168,12 @@ export function AddTeacherSheet({ visible, onClose, teacher }) {
       Alert.alert('Check the phone number', 'Enter the full mobile number, for example 01711-000000.');
       return;
     }
-    const clash = teachers.find((t) => t.email.toLowerCase() === email.trim().toLowerCase() && t.id !== teacher?.id);
+    const clash = email.trim() && teachers.find((t) => (t.email || '').toLowerCase() === email.trim().toLowerCase() && t.id !== teacher?.id);
     if (clash) {
       Alert.alert('Email already used', `${clash.name} already has this email.`);
       return;
     }
-    if (teacher) updateTeacher(teacher.id, { name: name.trim(), email: email.trim(), phone: phone.trim(), designation });
+    if (teacher) updateTeacher(teacher.id, { name: name.trim(), email: email.trim() || null, phone: phone.trim(), designation: designation || null });
     else addTeacher({ name, email, phone, designation });
     onClose();
   };

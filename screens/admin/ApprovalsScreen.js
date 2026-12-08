@@ -8,8 +8,10 @@ import { describeChange, targetLabel } from '../../data/changes';
 import { ChangeCard } from '../../components/Review';
 import { Section, Segmented, Button, Badge, EmptyState } from '../../components/headUi';
 import { colors, space, radius } from '../../theme';
+import { usePullToRefresh } from '../../components/PullRefresh';
 
 export default function ApprovalsScreen({ route }) {
+  const refreshControl = usePullToRefresh();
   const ctx = useAdmin();
   const { pending, approveChanges, sendBackChanges, suggestions, withdrawSuggestion, coordinatorTeacher, draftClashIds } = ctx;
   const [tab, setTab] = useState(route.params?.tab || 'pending');
@@ -81,7 +83,7 @@ export default function ApprovalsScreen({ route }) {
       />
 
       {tab === 'pending' ? (
-        <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} refreshControl={refreshControl} keyboardShouldPersistTaps="handled">
           {pending.length ? (
             <>
               <Text style={styles.intro}>
@@ -119,7 +121,7 @@ export default function ApprovalsScreen({ route }) {
           ))}
         </ScrollView>
       ) : (
-        <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
+        <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} refreshControl={refreshControl}>
           {notes.length ? (
             <Section flush>
               {notes.map((s, i) => (

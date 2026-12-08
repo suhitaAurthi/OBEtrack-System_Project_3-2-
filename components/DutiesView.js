@@ -8,13 +8,15 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, Alert, StyleSheet } from 'react-native';
 import { useAdmin } from '../context/AdminContext';
-import { DUTY_TYPES, LABS } from '../data/mockData';
+import { DUTY_TYPES } from '../data/mockData';
 import { TeacherPickerSheet } from './AssignSheets';
 import { ReviewSheet, ChangeBadge, HeadNotes } from './Review';
 import { Section, Row, Avatar, IconButton, EmptyState, Sheet, Button, Chip, OptionRow } from './headUi';
 import { colors, space } from '../theme';
+import { usePullToRefresh } from './PullRefresh';
 
 export default function DutiesView({ onAdd }) {
+  const refreshControl = usePullToRefresh();
   const { role, duties, teachersById, setDutyTeacher, removeDuty, setCoordinator } = useAdmin();
   const isHead = role === 'head';
   const [picking, setPicking] = useState(null);
@@ -31,7 +33,7 @@ export default function DutiesView({ onAdd }) {
   const reviewHolder = reviewingDuty?.teacherId ? teachersById[reviewingDuty.teacherId] : null;
 
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
+    <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} refreshControl={refreshControl}>
       {groups.map((g) => (
         <Section key={g.type.key} title={g.type.label} flush>
           {g.type.key === 'routine' && !g.items.length && (
@@ -144,7 +146,7 @@ export default function DutiesView({ onAdd }) {
 }
 
 export function AddDutySheet({ visible, onClose, presetTeacherId }) {
-  const { years, teachers, addDuty, duties } = useAdmin();
+  const { years, teachers, addDuty, duties, labs } = useAdmin();
   const [type, setType] = useState(DUTY_TYPES[0].key);
   const [scope, setScope] = useState(null);
   const [teacherId, setTeacherId] = useState(null);
@@ -158,7 +160,7 @@ export function AddDutySheet({ visible, onClose, presetTeacherId }) {
   }, [visible, presetTeacherId]);
 
   const dutyType = DUTY_TYPES.find((d) => d.key === type);
-  const scopes = dutyType.scopes === 'years' ? years.map((y) => y.label) : dutyType.scopes === 'labs' ? LABS : ['Department'];
+  const scopes = dutyType.scopes === 'years' ? years.map((y) => y.label) : dutyType.scopes === 'labs' ? labs : ['Department'];
   const chosenScope = scope && scopes.includes(scope) ? scope : scopes[0];
   const exists = duties.find((d) => d.type === type && d.scope === chosenScope);
   const multiple = type === 'examMember';
@@ -211,7 +213,7 @@ export function AddDutySheet({ visible, onClose, presetTeacherId }) {
           selected={teacherId === t.id}
           onPress={() => setTeacherId(t.id)}
           title={t.name}
-          subtitle={t.designation}
+          subtitle={t.designation || undefined}
         />
       ))}
     </Sheet>

@@ -22,8 +22,24 @@ export function projectCourseFor(student) {
   return PROJECT_COURSES.find((p) => p.batchId === student.batchId) || null;
 }
 
+// Online: the project teams as entered on the server (members, supervisor,
+// topic). Offline: the demo's teams formed by serial.
+let SERVER_TEAMS = null;
+export function setServerTeams(list) {
+  SERVER_TEAMS = Array.isArray(list) ? list : null;
+}
+
 // Every team of a project course.
 export function teamsOf(course) {
+  if (SERVER_TEAMS) {
+    return SERVER_TEAMS.filter((t) => t.courseId === course.id).map((t) => ({
+      teamNo: t.teamNo,
+      label: t.label || `Team-${String(t.teamNo).padStart(2, '0')}`,
+      members: t.members.map((roll) => ({ roll, name: studentName(roll) })),
+      topic: { title: t.topic?.title || '', problem: t.topic?.problem || '' },
+      supervisorId: t.supervisorId,
+    }));
+  }
   const batch = BATCHES.find((b) => b.id === course.batchId);
   const teams = [];
   for (let first = 1, idx = 0; first <= batch.size; first += course.teamSize, idx += 1) {

@@ -1,38 +1,18 @@
 // PerformanceScreen.js
 // OBE tab. Readiness: which courses have finished their OBE paperwork,
 // with CO-PO mapping approval and reminders. Attainment: CO / PO / PEO
-// charts plus the courses whose COs fall below the department target.
+// results calculated from the marks the teachers entered.
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, Dimensions, StyleSheet } from 'react-native';
-import { BarChart } from 'react-native-chart-kit';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { useAdmin } from '../context/AdminContext';
-import {
-  SESSIONS, TERMS, STUDENTS, CO_LABELS, OBE_CHECKLIST, getAttainmentData, readinessOf, seededPercent,
-} from '../data/mockData';
+import { OBE_CHECKLIST, readinessOf } from '../data/mockData';
+import AttainmentView from './shared/PerformanceScreen';
 import {
   Screen, PageHeader, Segmented, Chip, ChipRow, Section, Row, Button, Sheet, OptionRow, IconButton,
   ProgressBar, TypeBadge, Badge, EmptyState,
 } from '../components/headUi';
 import { colors, space } from '../theme';
-
-const VIEW_MODES = [
-  { key: 'batch_total', label: 'Whole batch' },
-  { key: 'course_all', label: 'One course' },
-  { key: 'student_all', label: 'One student' },
-  { key: 'student_course', label: 'Student in a course' },
-];
-
-const chartWidth = Dimensions.get('window').width - 64;
-
-const chartConfig = {
-  backgroundGradientFrom: '#fff',
-  backgroundGradientTo: '#fff',
-  decimalPlaces: 0,
-  color: (opacity = 1) => `rgba(31, 111, 92, ${opacity})`,
-  labelColor: () => colors.inkSoft,
-  barPercentage: 0.6,
-  propsForBackgroundLines: { stroke: colors.lineSoft },
-};
+import { usePullToRefresh } from '../components/PullRefresh';
 
 export default function PerformanceScreen({ navigation, route }) {
   const [tab, setTab] = useState('readiness');
@@ -56,12 +36,13 @@ export default function PerformanceScreen({ navigation, route }) {
           { value: 'attainment', label: 'Attainment' },
         ]}
       />
-      {tab === 'readiness' ? <Readiness initialFilter={route.params?.filter} /> : <Attainment />}
+      {tab === 'readiness' ? <Readiness initialFilter={route.params?.filter} /> : <Attainment navigation={navigation} />}
     </Screen>
   );
 }
 
 function Readiness({ initialFilter }) {
+  const refreshControl = usePullToRefresh();
   const { years, running, checklist, toggleChecklist, remindCourseTeachers, teachersById } = useAdmin();
   const [filter, setFilter] = useState(initialFilter || 'all');
   const [openId, setOpenId] = useState(null);
@@ -87,7 +68,7 @@ function Readiness({ initialFilter }) {
   const teacherNames = open ? [...new Set([...open.assign.A, ...open.assign.B])].map((id) => teachersById[id]?.name).filter(Boolean) : [];
 
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
+    <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} refreshControl={refreshControl}>
       <View style={styles.overall}>
         <Text style={styles.overallNum}>{overall}%</Text>
         <View style={{ flex: 1, marginLeft: space.md }}>
@@ -183,112 +164,10 @@ function Readiness({ initialFilter }) {
   );
 }
 
-function Attainment() {
-  const { running, years, settings } = useAdmin();
-  const [session, setSession] = useState(SESSIONS[SESSIONS.length - 1]);
-  const [term, setTerm] = useState(TERMS[0]);
-  const [viewMode, setViewMode] = useState('batch_total');
-  const [studentId, setStudentId] = useState(STUDENTS[0].id);
-  const [courseId, setCourseId] = useState(running[0]?.id);
-  const [year, setYear] = useState(3);
-
-  const needsStudent = viewMode === 'student_course' || viewMode === 'student_all';
-  const needsCourse = viewMode === 'student_course' || viewMode === 'course_all';
-  const args = { session, term, studentId: needsStudent ? studentId : undefined, courseId: needsCourse ? courseId : undefined };
-
-  // Course-level CO attainment: % of students who reached the pass mark
-  // in each CO. Placeholder numbers until marks come from the backend.
-  const courseRows = useMemo(
-    () =>
-      running
-        .filter((co) => co.year === year)
-        .map((co) => {
-          const values = CO_LABELS.map((label) => seededPercent(`${session}-${co.code}-${label}`, 35, 95));
-          return { co, values, below: values.filter((v) => v < settings.attainmentTarget).length };
-        }),
-    [running, year, session, settings.attainmentTarget]
-  );
-
-  return (
-    <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
-      <Text style={styles.filterLabel}>Session</Text>
-      <ChipRow>
-        {SESSIONS.map((s) => <Chip key={s} small label={s} active={session === s} onPress={() => setSession(s)} tone="ink" />)}
-      </ChipRow>
-      <Text style={styles.filterLabel}>Term</Text>
-      <ChipRow>
-        {TERMS.map((t) => <Chip key={t} small label={t.replace('-', ' ')} active={term === t} onPress={() => setTerm(t)} tone="ink" />)}
-      </ChipRow>
-      <Text style={styles.filterLabel}>Show</Text>
-      <ChipRow>
-        {VIEW_MODES.map((v) => <Chip key={v.key} small label={v.label} active={viewMode === v.key} onPress={() => setViewMode(v.key)} />)}
-      </ChipRow>
-      {needsCourse && (
-        <>
-          <Text style={styles.filterLabel}>Course</Text>
-          <ChipRow>
-            {running.map((co) => <Chip key={co.id} small label={co.code} active={courseId === co.id} onPress={() => setCourseId(co.id)} />)}
-          </ChipRow>
-        </>
-      )}
-      {needsStudent && (
-        <>
-          <Text style={styles.filterLabel}>Student</Text>
-          <ChipRow>
-            {STUDENTS.map((s) => <Chip key={s.id} small label={`${s.roll} ${s.name.split(' ')[0]}`} active={studentId === s.id} onPress={() => setStudentId(s.id)} />)}
-          </ChipRow>
-        </>
-      )}
-
-      {['CO', 'PO', 'PEO'].map((t) => {
-        const data = getAttainmentData({ type: t, ...args });
-        return (
-          <Section key={t} title={`${t} attainment`}>
-            <View style={{ paddingVertical: space.md, marginLeft: -space.md }}>
-              <BarChart
-                data={{ labels: data.labels, datasets: [{ data: data.values }] }}
-                width={chartWidth}
-                height={180}
-                fromZero
-                yAxisSuffix="%"
-                yAxisLabel=""
-                chartConfig={chartConfig}
-              />
-            </View>
-          </Section>
-        );
-      })}
-
-      <Section title="Courses against the CO target" flush>
-        <View style={{ paddingTop: space.md }}>
-          <ChipRow style={{ paddingHorizontal: 0 }}>
-            {years.map((y) => <Chip key={y.year} small label={y.label} active={year === y.year} onPress={() => setYear(y.year)} tone="ink" />)}
-          </ChipRow>
-          <Text style={styles.footnoteTight}>
-            Share of students scoring at least {settings.coPassMark}% in each CO. The line marks the {settings.attainmentTarget}% target.
-          </Text>
-        </View>
-        {courseRows.map(({ co, values, below }, i) => (
-          <View key={co.id} style={[styles.coRow, i < courseRows.length - 1 && styles.divider]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={styles.code}>{co.code}</Text>
-              {below ? <Badge label={`${below} CO${below > 1 ? 's' : ''} below target`} tone="bad" /> : <Badge label="All COs met" tone="good" />}
-            </View>
-            {values.map((v, k) => (
-              <View key={k} style={styles.coLine}>
-                <Text style={styles.coLabel}>{CO_LABELS[k]}</Text>
-                <View style={{ flex: 1 }}>
-                  <ProgressBar value={v} tone={v < settings.attainmentTarget ? 'bad' : 'good'} marker={settings.attainmentTarget} />
-                </View>
-                <Text style={styles.coValue}>{v}%</Text>
-              </View>
-            ))}
-          </View>
-        ))}
-      </Section>
-      <Text style={styles.footnote}>Values are placeholders until marks are stored in the database.</Text>
-    </ScrollView>
-  );
+// Attainment: the real CO / PO / PEO results from the teachers' marks
+// (the same view the coordinator has).
+function Attainment({ navigation }) {
+  return <AttainmentView embedded navigation={navigation} />;
 }
 
 const styles = StyleSheet.create({

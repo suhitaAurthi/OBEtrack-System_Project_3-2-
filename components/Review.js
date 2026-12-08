@@ -5,7 +5,7 @@
 //  - ChangeBadge: shows an item's status (not sent / waiting / needs approval).
 //  - HeadNotes: the head's suggestions on an item, shown to the coordinator.
 //  - ChangeCard: one proposed change with before and after.
-//  - callTeacher / messageTeacher: open the phone's dialer or SMS app.
+//  - emailTeacher: open the mail app with a message to the teacher.
 import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, Alert, Linking, StyleSheet } from 'react-native';
 import { useAdmin, timeAgo } from '../context/AdminContext';
@@ -13,19 +13,14 @@ import { describeChange } from '../data/changes';
 import { Sheet, Button, Badge } from './headUi';
 import { colors, space, radius } from '../theme';
 
-export function callTeacher(teacher) {
-  const digits = (teacher?.phone || '').replace(/[^\d+]/g, '');
-  if (!digits) {
-    Alert.alert('No phone number', `Add a phone number for ${teacher?.name || 'this teacher'} from Edit details.`);
+// Opens the mail app with a new message to the teacher.
+export function emailTeacher(teacher) {
+  const email = (teacher?.email || '').trim();
+  if (!email) {
+    Alert.alert('No email address', `Add an email address for ${teacher?.name || 'this teacher'} from Edit details.`);
     return;
   }
-  Linking.openURL(`tel:${digits}`).catch(() => Alert.alert('Can’t start a call', `Call ${teacher.phone} from your phone app.`));
-}
-
-export function messageTeacher(teacher) {
-  const digits = (teacher?.phone || '').replace(/[^\d+]/g, '');
-  if (!digits) return callTeacher(teacher);
-  Linking.openURL(`sms:${digits}`).catch(() => Alert.alert('Can’t open messages', `Text ${teacher.phone} from your messages app.`));
+  Linking.openURL(`mailto:${email}`).catch(() => Alert.alert('Can’t open mail', `Write to ${email} from your mail app.`));
 }
 
 export function ChangeBadge({ target }) {

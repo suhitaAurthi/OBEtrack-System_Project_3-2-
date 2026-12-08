@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookController;
 use App\Http\Controllers\Api\BootstrapController;
 use App\Http\Controllers\Api\DepartmentController;
+use App\Http\Controllers\Api\PortalController;
 use App\Http\Controllers\Api\ProjectController;
 use App\Http\Controllers\Api\StudentController;
 use Illuminate\Support\Facades\Route;
@@ -20,8 +22,18 @@ Route::middleware('auth:sanctum')->group(function () {
     // head
     Route::post('/teachers', [DepartmentController::class, 'addTeacher']);
     Route::delete('/teachers/{id}', [DepartmentController::class, 'removeTeacher']);
+    Route::patch('/teachers/{id}', [AdminController::class, 'updateTeacher']);
+    Route::put('/admin/workspace', [AdminController::class, 'saveWorkspace']);
+    Route::post('/admin/apply', [AdminController::class, 'apply']);
+    Route::put('/offerings/{id}/parts', [AdminController::class, 'setParts']);
     Route::put('/settings/coordinator', [DepartmentController::class, 'setCoordinator']);
     Route::post('/offerings/{id}/review', [DepartmentController::class, 'review']);
+    Route::put('/admin/targets', [PortalController::class, 'saveTargets']);
+    Route::post('/admin/activity', [PortalController::class, 'logActivity']);
+    Route::post('/dept-notices', [PortalController::class, 'postNotice']);
+    Route::patch('/dept-notices/{id}', [PortalController::class, 'updateNotice'])->whereNumber('id');
+    Route::delete('/dept-notices/{id}', [PortalController::class, 'deleteNotice'])->whereNumber('id');
+    Route::put('/offerings/{id}/checklist', [PortalController::class, 'setChecklist']);
     // coordinator
     Route::post('/offerings', [DepartmentController::class, 'saveOffering']);
     Route::put('/offerings/{id}', [DepartmentController::class, 'saveOffering']);

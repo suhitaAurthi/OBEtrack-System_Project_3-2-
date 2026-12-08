@@ -1,6 +1,7 @@
 // SettingsScreen.js
 // Department-wide thresholds used by the OBE calculations, attendance
-// alerts and the teaching-load warnings.
+// alerts and the teaching-load warnings. − / + change a value by 1; tap the
+// value to type it.
 import React, { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { useAdmin } from '../../context/AdminContext';
@@ -12,15 +13,15 @@ const FIELDS = [
   {
     group: 'Outcome attainment',
     items: [
-      { key: 'coPassMark', label: 'CO pass mark', help: 'A student achieves a CO by scoring at least this much in its questions.', suffix: '%', step: 5, min: 30, max: 90 },
-      { key: 'attainmentTarget', label: 'CO attainment target', help: 'Share of students who should achieve each CO. Courses below it are flagged.', suffix: '%', step: 5, min: 30, max: 100 },
+      { key: 'coPassMark', label: 'CO pass mark', help: 'A student achieves a CO by scoring at least this much in its questions.', suffix: '%', step: 1, min: 30, max: 90 },
+      { key: 'attainmentTarget', label: 'CO attainment target', help: 'Share of students who should achieve each CO. Courses below it are flagged.', suffix: '%', step: 1, min: 30, max: 100 },
     ],
   },
   {
     group: 'Attendance',
     items: [
-      { key: 'attendanceEligibility', label: 'Exam eligibility', help: 'Students below this cannot sit the term final.', suffix: '%', step: 5, min: 40, max: 90 },
-      { key: 'attendanceWarning', label: 'Warning level', help: 'Students below this get a notification.', suffix: '%', step: 5, min: 40, max: 95 },
+      { key: 'attendanceEligibility', label: 'Exam eligibility', help: 'Students below this cannot sit the term final.', suffix: '%', step: 1, min: 40, max: 90 },
+      { key: 'attendanceWarning', label: 'Warning level', help: 'Students below this get a notification.', suffix: '%', step: 1, min: 40, max: 95 },
     ],
   },
   {
@@ -54,6 +55,7 @@ export default function SettingsScreen({ navigation }) {
                 min={f.min}
                 max={f.max}
                 suffix={f.suffix}
+                label={f.label}
               />
             </View>
           ))}

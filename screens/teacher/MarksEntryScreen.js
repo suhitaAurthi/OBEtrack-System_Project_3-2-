@@ -6,84 +6,17 @@
 // validation does. Changes are kept until "Save marks" (and saved when the
 // screen is left), so a wrong tap never touches the saved sheet.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, ScrollView, Platform } from 'react-native';
 import { useAttendance, useTeacher } from '../../context/AttendanceContext';
+import { examPartLock } from '../../utils/marks/examPart';
 import { useBook } from '../../context/DepartmentContext';
 import { Button, Chip, MarkInput, Notice, Pill, Segmented, Select, Toggle, C, SPACE } from '../../components/ui';
 import { ATTENDANCE_RULES, groupsFor, offeringById } from '../../data/attendanceData';
 import { inGroup, shortGroup, summarizeOffering } from '../../utils/attendance';
 import { QUESTIONS_TO_ANSWER } from '../../utils/obe';
-import { SHEETS, colInfo, groupCols, groupLabel, sheetOf } from '../../utils/obeBook';
+import { describe } from '../../utils/marks/describe';
 
 const fmt = (n) => (n == null ? '–' : Number.isInteger(n) ? String(n) : (Math.round(n * 100) / 100).toString());
-
-// What is being marked → blocks of columns + how to read / write a value.
-function describe(book, params) {
-  const { sheet, g, field } = params;
-  if (sheet === 'attn') {
-    const a = book.theory.assign;
-    const max = 30 - (Number(a.total) || 0);
-    return {
-      title: 'Attendance & performance',
-      blocks: [{ title: null, cols: [{ id: 0, label: 'Marks', max }] }],
-      read: (b, roll) => [b.theory.assign.attn[roll] ?? null],
-      write: (b, changes) => {
-        const attn = { ...b.theory.assign.attn };
-        Object.keys(changes).forEach((roll) => {
-          if (changes[roll][0] == null) delete attn[roll];
-          else attn[roll] = changes[roll][0];
-        });
-        return { ...b, theory: { ...b.theory, assign: { ...b.theory.assign, attn } } };
-      },
-    };
-  }
-  if (sheet === 'labFixed') {
-    const names = { attn: 'Lab attendance', quiz: 'Lab quiz', viva: 'Central viva', other: 'Other activity' };
-    const max = book.lab[`${field}Max`];
-    return {
-      title: names[field],
-      blocks: [{ title: null, cols: [{ id: 0, label: 'Marks', max }] }],
-      read: (b, roll) => [b.lab.marks[roll] ? b.lab.marks[roll][field] ?? null : null],
-      write: (b, changes) => {
-        const marks = { ...b.lab.marks };
-        Object.keys(changes).forEach((roll) => { marks[roll] = { act: [], ...(marks[roll] || {}), [field]: changes[roll][0] }; });
-        return { ...b, lab: { ...b.lab, marks } };
-      },
-    };
-  }
-  const def = SHEETS[sheet];
-  const cfg = sheetOf(book, sheet);
-  const isSec = sheet === 'secA' || sheet === 'secB';
-  const groupList = isSec ? [0, 1, 2, 3] : [g];
-  const blocks = groupList
-    .map((gg) => ({
-      title: isSec ? def.group(gg) : null,
-      cols: groupCols(sheet, gg).map((c) => ({ id: c, label: def.col(c), ...colInfo(cfg.alloc, c) })).filter((c) => c.max > 0),
-    }))
-    .filter((b) => b.cols.length);
-  const width = def.groups * def.per;
-  return {
-    title: isSec ? def.title : groupLabel(book, sheet, g),
-    isSec,
-    blocks,
-    read: (b, roll) => {
-      const m = sheetOf(b, sheet).marks[roll];
-      return (sheet === 'lab' ? (m ? m.act : null) : m) || [];
-    },
-    write: (b, changes) => {
-      const cur = sheetOf(b, sheet);
-      const marks = { ...cur.marks };
-      Object.keys(changes).forEach((roll) => {
-        const old = sheet === 'lab' ? (marks[roll] ? marks[roll].act : null) : marks[roll];
-        const row = Array.from({ length: width }, (_, c) => (old && old[c] != null ? old[c] : null));
-        Object.keys(changes[roll]).forEach((c) => { row[Number(c)] = changes[roll][c]; });
-        marks[roll] = sheet === 'lab' ? { ...(marks[roll] || {}), act: row } : row;
-      });
-      const next = { ...cur, marks };
-      return sheet === 'lab' ? { ...b, lab: next } : { ...b, theory: { ...b.theory, [sheet]: next } };
-    },
-  };
-}
 
 export default function MarksEntryScreen({ route, navigation }) {
   const offering = offeringById(route.params.offeringId);
@@ -91,6 +24,7 @@ export default function MarksEntryScreen({ route, navigation }) {
   const { sessionsFor } = useAttendance();
   const { book, roster, update } = useBook(offering);
   const d = useMemo(() => describe(book, route.params), [book, route.params]);
+  const lock = examPartLock(offering, route.params.sheet, teacher && teacher.id);
   const allCols = useMemo(() => d.blocks.flatMap((b) => b.cols), [d]);
   const wide = allCols.length > 4;
 
@@ -142,6 +76,19 @@ export default function MarksEntryScreen({ route, navigation }) {
   };
   useEffect(() => () => { commit(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Web: marks typed but not saved yet exist only on this screen, and a
+  // browser refresh or tab close doesn't leave the screen. Ask the browser to
+  // confirm first. (Phones keep saving when the screen is left, as before.)
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !dirty) return undefined;
+    const warn = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
   const save = () => {
     const n = Object.keys(changes).length;
     if (commit()) {
@@ -188,6 +135,7 @@ export default function MarksEntryScreen({ route, navigation }) {
         </View>
       )}
       {!!saved && <Notice kind="ok">{saved}</Notice>}
+      {!!lock && <Notice kind="info">{lock}</Notice>}
       {allCols.length === 0 && <Notice kind="warn">Set the marks and CO of the questions first.</Notice>}
       {mode === 'list' && !wide && allCols.length > 0 && (
         <View style={s.listHead}>
@@ -206,7 +154,7 @@ export default function MarksEntryScreen({ route, navigation }) {
   const footer = (
     <View style={s.footer}>
       <Text style={s.footText}>{dirty ? `${dirty} student${dirty === 1 ? '' : 's'} changed` : 'No unsaved changes'}</Text>
-      <Button title="Save marks" kind="success" onPress={save} disabled={!dirty} small />
+      <Button title="Save marks" kind="success" onPress={save} disabled={!dirty || !!lock} small />
     </View>
   );
 

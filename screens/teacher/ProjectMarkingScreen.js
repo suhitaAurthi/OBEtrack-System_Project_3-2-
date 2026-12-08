@@ -27,14 +27,14 @@ export default function ProjectMarkingScreen({ route, navigation }) {
 
   if (!team) {
     return (
-      <Screen>
+      <Screen refresh={false}>
         <Text style={s.sub}>You don't supervise any team in this course.</Text>
       </Screen>
     );
   }
 
   return (
-    <Screen>
+    <Screen refresh={false}>
       <Text style={s.lead}>
         {course.title} · {course.batchId}. Each member is marked on their own; students see only their own marks.
       </Text>

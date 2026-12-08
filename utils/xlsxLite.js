@@ -106,6 +106,22 @@ export function patchSheet(xml, cells) {
   return xml.slice(0, dataStart) + out.join('') + xml.slice(dataEnd);
 }
 
+// A formula cell typed as text, number, boolean or error but holding no
+// cached value (<c t="str"><f>…</f></c>) is fine for LibreOffice but makes
+// Microsoft Excel "repair" the workbook. Drop the type: Excel recalculates the
+// formula on open (the template has fullCalcOnLoad) and sets it again.
+// (formula text never holds "<": it is escaped as &lt;, so [^<]* stays in one cell)
+const TYPED_FORMULA_NO_VALUE = /<c\b([^>]*?)\s+t="(?:str|s|n|b|e)"([^>]*)>(<f\b[^>]*?\/>|<f(?:\s[^>]*?[^/])?>[^<]*<\/f>)<\/c>/g;
+// Also: a formula cell with no type (= number) whose cached value is text
+// (<c><f>…</f><v xml:space="preserve">Attn. </v></c>). Excel repairs that too;
+// the cached value is dropped and Excel recalculates it.
+const FORMULA_CELL = /<c\b([^>]*)>(<f\b[^>]*?\/>|<f(?:\s[^>]*?[^/])?>[^<]*<\/f>)<v\b[^>]*>([^<]*)<\/v><\/c>/g;
+export function fixFormulaCells(xml) {
+  return xml
+    .replace(TYPED_FORMULA_NO_VALUE, '<c$1$2>$3</c>')
+    .replace(FORMULA_CELL, (whole, attrs, f, v) => (/\bt="/.test(attrs) || (v.trim() !== '' && Number.isFinite(Number(v))) ? whole : `<c${attrs}>${f}</c>`));
+}
+
 // ─── Reading ───────────────────────────────────────────────────────────────
 
 function sharedStrings(xml) {

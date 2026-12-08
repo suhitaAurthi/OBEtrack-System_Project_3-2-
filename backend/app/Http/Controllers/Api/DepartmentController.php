@@ -60,6 +60,7 @@ class DepartmentController extends ApiController
             foreach (Offering::all() as $o) {
                 if (! in_array($t->id, $o->teacher_ids ?? [], true)) continue;
                 $o->teacher_ids = array_values(array_diff($o->teacher_ids, [$t->id]));
+                if ($o->parts) $o->parts = $o->partsOrDefault();
                 if (! $o->teacher_ids && ! $o->archived) {
                     $o->status = 'changes';
                     $o->head_note = 'The teacher was removed. Assign another teacher.';
