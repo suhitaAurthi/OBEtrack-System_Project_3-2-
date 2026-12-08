@@ -16,12 +16,19 @@ import { AttendanceProvider } from './context/AttendanceContext';
 import { setupNotificationHandling } from './utils/push';
 import { installWebConfirm } from './utils/webConfirm';
 import { C } from './theme';
+import { framed } from './components/WebFrame';
 
 // Page colour behind every screen (also around the centred phone-width
 // pages of the desktop teacher portal).
 const NAV_THEME = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } };
 
 const Stack = createNativeStackNavigator();
+
+// On a wide browser window these portals sit in a centred column. The
+// teacher portal handles its own width (sidebar layout on a desktop).
+const AdminPortal = framed(AdminDashboardScreen);
+const CoordinatorPortal = framed(CoordinatorDashboardScreen);
+const StudentPortalFramed = framed(StudentPortal);
 
 // Show attendance alerts that arrive while the app is open.
 setupNotificationHandling();
@@ -43,10 +50,10 @@ export default function App() {
                 <StatusBar style="dark" />
                 <Stack.Navigator screenOptions={{ headerShown: false }}>
                   <Stack.Screen name="Login" component={LoginScreen} />
-                  <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
-                  <Stack.Screen name="CoordinatorDashboard" component={CoordinatorDashboardScreen} />
+                  <Stack.Screen name="AdminDashboard" component={AdminPortal} />
+                  <Stack.Screen name="CoordinatorDashboard" component={CoordinatorPortal} />
                   <Stack.Screen name="TeacherPortal" component={TeacherPortal} />
-                  <Stack.Screen name="StudentPortal" component={StudentPortal} />
+                  <Stack.Screen name="StudentPortal" component={StudentPortalFramed} />
                 </Stack.Navigator>
               </NavigationContainer>
               <SyncStatus />

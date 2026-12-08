@@ -122,6 +122,12 @@ const shapes = {
   phone: (
     <Path d="M5 4h3.5l1.5 4-2.2 1.4a11 11 0 0 0 6.8 6.8L16 14l4 1.5V19a1.5 1.5 0 0 1-1.6 1.5C10.6 20 4 13.4 3.5 5.6A1.5 1.5 0 0 1 5 4z" />
   ),
+  mail: (
+    <>
+      <Rect x="3" y="5" width="18" height="14" rx="2" />
+      <Polyline points="3.5,6.5 12,13 20.5,6.5" />
+    </>
+  ),
   message: (
     <>
       <Path d="M4 5h16v11H9l-5 4z" />

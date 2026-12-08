@@ -1,28 +1,4 @@
-// obe.js — the CO / PO attainment engine.
-//
-// A line-by-line port of the department's "CO-PO_Attainment.xlsx" workbook,
-// so the numbers in the app are the numbers the workbook would show for the
-// same input. Pure functions only (no React, no storage): the same code can
-// run on the Laravel side later.
-//
-// Workbook sheet        → function here
-//   CourseProfile       → book.cos (statement, Bloom levels, PLO assessed)
-//   COPOMap             → book.copo  + poWeights()
-//   CT                  → weightedSheet(book.ct, 3 groups)
-//   Attn_Assign         → weightedSheet(book.assign, 3 groups) + attendance marks
-//   SectionA / SectionB → sectionSheet(book.secA) / sectionSheet(book.secB)
-//   LabActivity         → labSheet(labBook)
-//   COCalc (+Unnorm)    → computeCourse().students[i].theory / tl / unnorm
-//   COAttainment        → computeCourse().co.<variant>
-//   POCalc / POCalcMax  → computeCourse().po / poMax
-//   Charts              → computeCourse().charts
-//
-// Where the workbook has a slip that only shows in rare cases (CO6 left out of
-// some column totals, a LOOKUP over an unsorted list for students who answer
-// fewer than three questions, averages taken over the 125 template rows
-// instead of the real class size) the engine implements what the sheet clearly
-// intends. Those places are marked "INTENT:" below.
-
+// Constants for the OBE (Outcome-Based Education) system.
 export const CO_COUNT = 6;
 export const PO_COUNT = 12;
 export const MAX_STUDENTS = 125; // rows 32..156 of the workbook
@@ -59,7 +35,7 @@ const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 const zeros = (n) => Array.from({ length: n }, () => 0);
 export const grid = (rows, cols) => Array.from({ length: rows }, () => zeros(cols));
 
-// VLOOKUP / HLOOKUP with range_lookup = TRUE: last row whose key <= value.
+
 function lookup(table, value) {
   let out = table[0][1];
   for (let i = 0; i < table.length; i += 1) {
@@ -73,7 +49,7 @@ export function levelFor(pct) {
   return lookup(LEVELS.map((l) => [l.min, l.label]), pct);
 }
 
-// ─── Empty books ───────────────────────────────────────────────────────────
+
 
 export function emptyTheoryBook() {
   return {
@@ -109,8 +85,7 @@ export function emptyLabBook() {
   };
 }
 
-// ─── CT / Assignment / Lab activity: a sheet of weighted groups ────────────
-// cfg = { alloc[6][groups*3], total, eqWt, manualWt[groups] }
+
 export function weightedSheet(cfg, groups, per = 3) {
   const cols = groups * per;
   const alloc = cfg.alloc;
@@ -136,7 +111,7 @@ export function weightedSheet(cfg, groups, per = 3) {
   return { groups, per, cols, colTotal, groupTotal, coRawTotal, rawTotal: sum(coRawTotal), taken, weight, factor, scaled, coTotal, mult, scaledTotal, checks };
 }
 
-// One student's row on a weighted sheet. marks = [cols] (null = not entered).
+
 export function weightedRow(sheet, alloc, marks) {
   const m = marks || [];
   const coRaw = zeros(CO_COUNT);
@@ -151,9 +126,7 @@ export function weightedRow(sheet, alloc, marks) {
   return { coRaw, coScaled, groupRaw, raw: sum(m), entered: m.some((v) => v != null) };
 }
 
-// ─── Term final: Section A / Section B ─────────────────────────────────────
-// 4 questions × 4 parts; a student answers any 3. The marks a CO is "out of"
-// for one student depend on which questions that student answered.
+
 
 const TRIPLES = [[1, 2, 3], [0, 2, 3], [0, 1, 3], [0, 1, 2]]; // AD..AG: "2,3,4" "1,3,4" "1,2,4" "1,2,3"
 const PAIRS = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]]; // AT..AY
@@ -176,8 +149,6 @@ export function sectionSheet(cfg) {
   const measured = zeros(CO_COUNT).map((_, co) => (sum(qCo.map((v) => v[co])) > 0 ? 1 : 0)); // BE4:BE9
   const nMeasured = sum(measured);
 
-  // Nobody answered anything ("None"): the 3-question set whose CO mix is
-  // closest to an even spread over the measured COs (BG1:BM2).
   let defaultTriple = TRIPLES[3];
   if (hasAlloc && nMeasured) {
     const even = measured.map((v) => v / nMeasured);
@@ -189,9 +160,6 @@ export function sectionSheet(cfg) {
     });
   }
 
-  // Fewer than 3 answered: fill up with the unanswered question(s) whose CO
-  // mix is closest to what the student did answer (rows 16-101).
-  // INTENT: exact match of the complement; a zero distance is a valid best.
   const complement = (answered) => {
     const pool = (answered.length === 2 ? SINGLES : PAIRS).filter((c) => c.every((q) => !answered.includes(q)));
     const base = unit(answered);
@@ -330,13 +298,13 @@ export function computeCourse({ roster, theory, lab }) {
   // COAttainment: one block per variant.
   const variant = (pick, measured) => {
     const pct = students.map((s) => pick(s).map((v) => v * 100));
-    // (a hair of tolerance: 55% must count as 55% however the sums were added up)
+   
     const achieved = pct.map((row) => row.map((v) => (v >= threshold - 1e-9 ? 1 : 0))); // binary block
     const per = zeros(CO_COUNT).map((_, co) => {
       if (!measured[co] || !n) return { measured: false, avg: null, count: null, pct: null, level: '--' };
       const count = sum(achieved.map((row) => row[co]));
       const p = (count / n) * 100;
-      return { measured: true, avg: sum(pct.map((row) => row[co])) / n, count, pct: p, level: levelFor(p) }; // INTENT: average over the real class
+      return { measured: true, avg: sum(pct.map((row) => row[co])) / n, count, pct: p, level: levelFor(p) }; 
     });
     return { pct, achieved, per };
   };
@@ -348,8 +316,7 @@ export function computeCourse({ roster, theory, lab }) {
     eqwt: variant((s) => s.eqwt.att, mBoth),
   };
 
-  // POCalc (weighted average of CO attainment) and POCalcMax (a PO is achieved
-  // as soon as one of its measured COs is achieved).
+
   const W = { theory: poWeights(copo, mTheory), lab: poWeights(copo, mLab), tl: poWeights(copo, mBoth) };
   const summarise = (rows, w, test) => zeros(PO_COUNT).map((_, po) => {
     if (!w.mapped[po] || !n) return { measured: false, count: null, pct: null, level: '--' };
@@ -400,10 +367,7 @@ export function computeCourse({ roster, theory, lab }) {
   return { n, threshold, copo, sheets: { ct, assign: asg, secA, secB, lab: labS }, attnMax, students, measured: { theory: mTheory, lab: mLab, tl: mBoth }, weights: W, co, po, poMax, charts, checks };
 }
 
-// ─── PEO attainment ────────────────────────────────────────────────────────
-// The workbook stops at POs. The curriculum (Section 13) maps every PO to one
-// or two PEOs, so a PEO's figure is the mean of the POs mapped to it that the
-// course actually measures. peoOfPo[po] = [PEO numbers].
+
 export function peoFromPo(poPct, measured, peoOfPo, peoCount = 4) {
   return Array.from({ length: peoCount }, (_, i) => {
     const mine = poPct.filter((_, po) => measured[po] && (peoOfPo[po] || []).includes(i + 1));
@@ -411,7 +375,7 @@ export function peoFromPo(poPct, measured, peoOfPo, peoCount = 4) {
   });
 }
 
-// One student's own picture: CO %, PO % (POCalc) for the chosen variant.
+
 export function studentAttainment(result, roll, key = 'tl') {
   const i = result.students.findIndex((s) => s.roll === roll);
   if (i < 0) return null;

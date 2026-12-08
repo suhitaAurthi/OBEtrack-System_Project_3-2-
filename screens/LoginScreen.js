@@ -19,6 +19,21 @@ import { findStudent } from '../utils/results';
 import { useDepartment } from '../context/DepartmentContext';
 import { colors } from '../theme';
 
+// Web: the browser paints saved usernames and passwords on a light blue
+// background; keep the dark fields instead.
+if (Platform.OS === 'web' && typeof document !== 'undefined' && !document.getElementById('login-autofill')) {
+  const tag = document.createElement('style');
+  tag.id = 'login-autofill';
+  tag.textContent =
+    ['#login-username', '#login-password']
+      .map((id) => `${id}:-webkit-autofill,${id}:-webkit-autofill:hover,${id}:-webkit-autofill:focus`)
+      .join(',') +
+    '{' +
+    '-webkit-box-shadow:0 0 0 1000px #1C2A47 inset;-webkit-text-fill-color:#fff;caret-color:#fff;' +
+    'transition:background-color 9999s ease-out 0s}';
+  document.head.appendChild(tag);
+}
+
 // What the user sees → the role name the server expects.
 const ROLES = ['Student', 'Teacher', 'Coordinator', 'Head'];
 const SERVER_ROLE = { Student: 'Student', Teacher: 'Teacher', Coordinator: 'Coordinator', Head: 'Admin' };
@@ -146,6 +161,7 @@ export default function LoginScreen({ navigation }) {
 
           <Text style={styles.label}>Username</Text>
           <TextInput
+            nativeID="login-username"
             style={styles.input}
             placeholder={role === 'Student' ? 'Roll, e.g. 2207021' : 'Enter username'}
             placeholderTextColor="#7D89A3"
@@ -157,6 +173,7 @@ export default function LoginScreen({ navigation }) {
 
           <Text style={styles.label}>Password</Text>
           <TextInput
+            nativeID="login-password"
             style={styles.input}
             placeholder="Enter password"
             placeholderTextColor="#7D89A3"
@@ -182,7 +199,7 @@ export default function LoginScreen({ navigation }) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.ink },
   flex: { flex: 1 },
-  container: { flex: 1, justifyContent: 'center', paddingHorizontal: 28 },
+  container: { flex: 1, justifyContent: 'center', paddingHorizontal: 28, width: '100%', maxWidth: 480, alignSelf: 'center' },
   kicker: { color: colors.onInkMuted, fontSize: 14, fontWeight: '700' },
   title: { fontSize: 34, fontWeight: '800', color: '#fff', letterSpacing: -0.5, marginTop: 4 },
   subtitle: { fontSize: 14, color: colors.onInkMuted, marginTop: 8, marginBottom: 28, lineHeight: 20 },

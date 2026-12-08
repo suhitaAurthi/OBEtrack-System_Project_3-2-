@@ -1,5 +1,5 @@
 // TeacherDetailScreen.js
-// Head's view of one teacher: call or message them, status, load,
+// Head's view of one teacher: email them, status, load,
 // courses, duties and weekly classes. Courses and duties are set by the
 // coordinator, so here the head reviews them and can suggest changes.
 import React, { useMemo, useState } from 'react';
@@ -8,7 +8,7 @@ import { useAdmin } from '../../context/AdminContext';
 import { DUTY_TYPES } from '../../data/mockData';
 import { DAYS, DAY_NAMES, periodByKey, slotTime, teacherWeek, contactHours } from '../../data/routineUtils';
 import { AddTeacherSheet } from '../ManageTeachersScreen';
-import { ReviewSheet, ChangeCard, callTeacher, messageTeacher } from '../../components/Review';
+import { ReviewSheet, ChangeCard, emailTeacher } from '../../components/Review';
 import {
   Section, Row, Avatar, Badge, Segmented, Button, ProgressBar, TypeBadge, EmptyState,
 } from '../../components/headUi';
@@ -88,8 +88,7 @@ export default function TeacherDetailScreen({ route, navigation }) {
       </View>
 
       <View style={styles.actions}>
-        <Button icon="phone" label="Call" onPress={() => callTeacher(teacher)} style={{ flex: 1 }} />
-        <Button icon="message" variant="soft" label="SMS" onPress={() => messageTeacher(teacher)} style={{ flex: 1 }} />
+        <Button icon="mail" label="Email" onPress={() => emailTeacher(teacher)} style={{ flex: 1 }} />
         <Button icon="edit" variant="secondary" label="Edit" onPress={() => setEditingDetails(true)} style={{ flex: 1 }} />
       </View>
 

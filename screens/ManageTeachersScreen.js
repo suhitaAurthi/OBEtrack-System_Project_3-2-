@@ -1,5 +1,5 @@
 // ManageTeachersScreen.js
-// Head's Teachers tab. Two views: the teacher list (add, call, open a
+// Head's Teachers tab. Two views: the teacher list (add, email, open a
 // profile) and the department duties (set by the coordinator; the head
 // reviews them).
 import React, { useEffect, useMemo, useState } from 'react';
@@ -7,7 +7,7 @@ import { View, Text, ScrollView, Alert, StyleSheet } from 'react-native';
 import { useAdmin } from '../context/AdminContext';
 import { DESIGNATIONS } from '../data/mockData';
 import DutiesView from '../components/DutiesView';
-import { callTeacher } from '../components/Review';
+import { emailTeacher } from '../components/Review';
 import {
   Screen, PageHeader, Segmented, SearchBox, Section, Row, Avatar, Badge, Chip,
   Button, Sheet, Field, IconButton, ProgressBar, EmptyState,
@@ -71,7 +71,7 @@ export default function ManageTeachersScreen({ navigation, route }) {
       {tab === 'teachers' ? (
         <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} refreshControl={refreshControl} keyboardShouldPersistTaps="handled">
           <View style={{ marginTop: space.md }}>
-            <SearchBox value={query} onChangeText={setQuery} placeholder="Search by name, designation or phone" />
+            <SearchBox value={query} onChangeText={setQuery} placeholder="Search by name, designation or email" />
           </View>
           <View style={styles.sortRow}>
             <Text style={{ fontSize: 12.5, color: colors.muted }}>Sort by</Text>
@@ -112,7 +112,7 @@ export default function ManageTeachersScreen({ navigation, route }) {
                             </>
                           )}
                         </View>
-                        <IconButton name="phone" color={colors.primary} label={`Call ${t.name}`} onPress={() => callTeacher(t)} style={{ marginLeft: 4 }} />
+                        <IconButton name="mail" color={t.email ? colors.primary : colors.faint} label={`Email ${t.name}`} onPress={() => emailTeacher(t)} style={{ marginLeft: 4 }} />
                       </View>
                     }
                     chevron={false}

@@ -585,7 +585,7 @@ const s = StyleSheet.create({
   selectText: { flex: 1, fontSize: FONT.body, color: C.ink },
   selectCaret: { fontSize: 14, color: C.muted, marginLeft: 8 },
   backdrop: { flex: 1, backgroundColor: 'rgba(20,33,61,0.45)', justifyContent: 'center', padding: 24 },
-  sheet: { backgroundColor: '#fff', borderRadius: 12, padding: 14, maxHeight: '80%' },
+  sheet: { backgroundColor: '#fff', borderRadius: 12, padding: 14, maxHeight: '80%', width: '100%', maxWidth: 520, alignSelf: 'center' },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   sheetTitle: { fontSize: 16, fontWeight: '700', color: C.ink, flex: 1 },
   sheetClose: { color: C.blue, fontWeight: '700' },
