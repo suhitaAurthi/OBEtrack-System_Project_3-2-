@@ -1,5 +1,3 @@
-// ui.js
-// Shared building blocks for the admin portal.
 import React, { useState } from 'react';
 import {
   View,
@@ -25,7 +23,6 @@ export function Screen({ children, edges = ['top'], style }) {
   );
 }
 
-// Light page header used at the top of each tab.
 export function PageHeader({ title, subtitle, right }) {
   return (
     <View style={styles.pageHeader}>
@@ -52,7 +49,6 @@ export function IconButton({ name, onPress, color = colors.ink, label, style }) 
   );
 }
 
-// A titled group of rows on a white sheet.
 export function Section({ title, action, onAction, children, style, flush }) {
   return (
     <View style={[{ marginTop: space.xl }, style]}>
@@ -433,9 +429,6 @@ export const styles = StyleSheet.create({
   emptyBody: { fontSize: 13, color: colors.muted, textAlign: 'center', marginTop: 4, lineHeight: 19 },
   overlay: { flex: 1, backgroundColor: 'rgba(20, 33, 61, 0.45)' },
   sheetBox: {
-    width: '100%',
-    maxWidth: 640,
-    alignSelf: 'center',
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.lg,
     borderTopRightRadius: radius.lg,

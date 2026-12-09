@@ -1,10 +1,3 @@
-// DutiesView.js
-// Department duties grouped by type.
-// Coordinator: tap to choose the teacher, delete, add (all go to the head for approval).
-// Head: tap to review a proposed change or suggest one.
-// The "Course and routine coordinator" duty is the head's alone: the head
-// picks the coordinator directly (no approval step) and the coordinator
-// can only see it.
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, Alert, StyleSheet } from 'react-native';
 import { useAdmin } from '../context/AdminContext';
@@ -23,7 +16,6 @@ export default function DutiesView({ onAdd }) {
   const [reviewing, setReviewing] = useState(null);
   const [pickingCoordinator, setPickingCoordinator] = useState(false);
 
-  // Coordinator post first, then the rest in the usual order.
   const ordered = [...DUTY_TYPES].sort((a, b) => (a.key === 'routine' ? -1 : b.key === 'routine' ? 1 : 0));
   const groups = ordered
     .map((t) => ({ type: t, items: duties.filter((d) => d.type === t.key) }))

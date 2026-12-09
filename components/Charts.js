@@ -1,14 +1,9 @@
-// Charts.js — the attainment bar chart used by every portal (CO / PO / PEO).
-// One series, one axis (0–100 %), a dashed target line, value on each bar.
-// Tap a bar to read its details under the chart. The tap targets are plain
-// views over the drawing: an onPress on an SVG shape makes React on the web
-// warn about responder props it doesn't know.
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
 import Svg, { Line, Path, Text as SvgText } from 'react-native-svg';
 import { C } from '../theme';
 
-// On the web, SVG text falls back to a serif font; use the same font as the rest of the page.
+
 const SVG_FONT = Platform.OS === 'web' ? '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif' : undefined;
 
 const fmt = (v) => (v == null ? '–' : `${Math.round(v * 10) / 10}`);
@@ -19,7 +14,6 @@ function barPath(x, y, w, h, r) {
   return `M${x},${y + h} L${x},${y + rr} Q${x},${y} ${x + rr},${y} L${x + w - rr},${y} Q${x + w},${y} ${x + w},${y + rr} L${x + w},${y + h} Z`;
 }
 
-// data: [{ label, value (0-100 or null), measured, detail? }]
 export function AttainmentChart({ data, target, targetLabel, height = 190, unit = '%', emptyText = 'Nothing measured yet.' }) {
   const [width, setWidth] = useState(0);
   const [picked, setPicked] = useState(null);

@@ -1,9 +1,3 @@
-// api.js — the Laravel backend (backend/).
-//
-// The app runs ONLINE when EXPO_PUBLIC_API_URL is set (in a .env file at the
-// project root, e.g. EXPO_PUBLIC_API_URL=http://192.168.0.105:8000) and
-// OFFLINE with the built-in demo data otherwise. Everything else in the app
-// works the same either way; only the contexts talk to this file.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
@@ -43,7 +37,6 @@ async function saveSession(s) {
 }
 
 function messageOf(status, body) {
-  // A server problem: its own text can be a database error (APP_DEBUG) that
   // means nothing to a teacher and shows server details.
   if (status >= 500) return `The server had a problem (${status}). Please try again in a moment.`;
   if (status === 401 && body && body.message === 'Unauthenticated.') return 'Your session has ended. Please log in again.';
@@ -57,14 +50,11 @@ function messageOf(status, body) {
   return `The server answered ${status}.`;
 }
 
-// Worth sending again unchanged: no connection, or the server couldn't
-// handle it just now (5xx, rate limit). Everything else is a refusal.
 export function isRetryable(e) {
   return Boolean(e) && (e.status === 0 || e.status === 429 || e.status >= 500);
 }
 
 // keepalive: let the browser finish the request after the page is closed
-// (web; the browser allows about 64 KB, larger bodies are sent normally).
 export async function api(method, path, body, { form, timeout = 20000, keepalive = false } = {}) {
   const headers = { Accept: 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -112,7 +102,7 @@ export async function logout(pushToken) {
   await saveSession(null);
 }
 
-// A file picked with utils/files.js pickDocument() → multipart form.
+// A file picked with utils/files.js pickDocument() -> multipart form.
 export function fileForm(file, fields = {}) {
   const form = new FormData();
   Object.keys(fields).forEach((k) => form.append(k, fields[k]));

@@ -1,8 +1,3 @@
-// AssignSheets.js
-// The three assignment sheets the admin uses everywhere:
-//  - CourseTeachersSheet: pick teachers for a course, per section
-//  - TeacherCoursesSheet: pick courses (and sections) for one teacher
-//  - TeacherPickerSheet: choose one teacher for a duty
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useAdmin } from '../context/AdminContext';
@@ -71,8 +66,6 @@ export function CourseTeachersSheet({ course, visible, onClose }) {
       }
     >
       {online ? (
-        // KUET: the same teachers take both sections; a theory course's two
-        // teachers decide between themselves who takes Part 1 and Part 2.
         <Text style={sheetStyles.linkText}>
           {course.type === 'Theory'
             ? 'Pick the two teachers. They take both sections and choose between themselves who takes Part 1 and Part 2.'
@@ -150,7 +143,7 @@ export function TeacherCoursesSheet({ teacher, visible, onClose }) {
       setDraft(initial);
       setTermView('running');
     }
-  }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [visible]); 
 
   if (!teacher) return null;
 

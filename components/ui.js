@@ -1,6 +1,3 @@
-// ui.js — the building blocks of the teacher and student portals.
-// Same look as the head and coordinator portals (components/headUi.js):
-// both read the one palette in theme.js.
 import React, { useCallback, useState } from 'react';
 import {
   View,
@@ -38,10 +35,6 @@ export const STATUS_COLORS = {
   none: { color: C.faint, soft: C.slateSoft },
 };
 
-// ─── Page scaffolding ──────────────────────────────────────────────────────
-
-// A scrolling page with the standard padding. Use on every screen.
-// Swipe down to reload from the server; refresh={false} on editing pages.
 export function Screen({ children, style, scroll = true, refresh = true, ...rest }) {
   const refreshControl = usePullToRefresh();
   if (!scroll) return <View style={[s.page, s.pagePad, style]}>{children}</View>;
@@ -58,7 +51,7 @@ export function Screen({ children, style, scroll = true, refresh = true, ...rest
   );
 }
 
-// The big title at the top of a tab ("Manage Teachers" on the admin portal).
+
 export function PageHeader({ title, subtitle, right }) {
   return (
     <View style={s.headerRow}>
@@ -71,9 +64,7 @@ export function PageHeader({ title, subtitle, right }) {
   );
 }
 
-// The navy band at the top of each portal's home screen, the same as the
-// head and coordinator home screens. Put <InkStatusArea /> above the
-// ScrollView and the band as the ScrollView's first child.
+
 export function InkStatusArea() {
   const insets = useSafeAreaInsets();
   useFocusEffect(
@@ -112,9 +103,7 @@ export function LogoutButton({ onPress, label = 'Log out' }) {
   );
 }
 
-// Same navigator options for every portal's bottom tabs and stack screens.
-// The header sits on the page colour with no bar or shadow, and the tab bar
-// matches the head and coordinator portals.
+
 export function tabOptions(logout, logoutLabel) {
   return ({ route }) => ({
     tabBarActiveTintColor: C.blue,
@@ -140,7 +129,6 @@ export const stackOptions = {
   headerBackTitle: 'Back',
 };
 
-// ─── Basics ────────────────────────────────────────────────────────────────
 
 export function Card({ style, children, onPress }) {
   if (onPress) {
@@ -173,19 +161,19 @@ export function SessionPill({ status, label }) {
   return <Pill label={label} color={c.color} soft={c.soft} />;
 }
 
-// Same colours as the head and coordinator portals' course badges.
+
 export function TypeBadge({ type }) {
   if (type === 'lab') return <Pill label="Lab" color={typeColors.Lab.fg} soft={typeColors.Lab.bg} />;
   if (type === 'project') return <Pill label="Project" color={typeColors.Project.fg} soft={typeColors.Project.bg} />;
   return <Pill label="Theory" color={typeColors.Theory.fg} soft={typeColors.Theory.bg} />;
 }
 
-// For a project shown outside a course list (student portal).
+
 export function ProjectBadge({ style }) {
   return <Pill label="Project" color={typeColors.Project.fg} soft={typeColors.Project.bg} style={style} />;
 }
 
-// A retake student, wherever one is listed.
+
 export function RetakeBadge({ label = 'Retake', style }) {
   return <Pill label={label} color={C.violet} soft={C.violetSoft} style={style} />;
 }
@@ -299,17 +287,15 @@ export function Empty({ children }) {
   return <Text style={s.empty}>{children}</Text>;
 }
 
-// ─── Inputs ────────────────────────────────────────────────────────────────
+
 
 export function Input({ style, ...props }) {
   return <TextInput style={[s.input, style]} placeholderTextColor={C.faint} {...props} />;
 }
 
-// The rules of MarkInput (utils/marks/markRules.js), also used by the
-// desktop marks grid and paste.
+
 export { MARK_MAX_LENGTH, cleanMarkText, readMark };
 
-// A small numeric box for a mark. Shows red while the value is over `max`.
 export function MarkInput({ value, onChange, max, width = 54, placeholder = '–', editable = true, style }) {
   const [text, setText] = useState(null); // text while the box is being edited
   const shown = text != null ? text : value == null ? '' : String(value);
@@ -337,8 +323,7 @@ export function MarkInput({ value, onChange, max, width = 54, placeholder = '–
   );
 }
 
-// A dropdown: shows the chosen option, opens a list to pick from.
-// options: [{ value, label, sub? }]
+
 export function Select({ value, options, onChange, placeholder = 'Select…', title, style, searchable, disabled }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -393,7 +378,6 @@ export function Select({ value, options, onChange, placeholder = 'Select…', ti
   );
 }
 
-// A row in a menu list: title, one line of status, chevron.
 export function MenuRow({ title, sub, onPress, right, tone, last }) {
   return (
     <TouchableOpacity style={[s.menuRow, last && { borderBottomWidth: 0 }]} activeOpacity={0.7} onPress={onPress} disabled={!onPress}>
@@ -407,7 +391,6 @@ export function MenuRow({ title, sub, onPress, right, tone, last }) {
   );
 }
 
-// A label / value line inside a card.
 export function InfoRow({ label, value, valueColor, last }) {
   return (
     <View style={[s.info, last && { borderBottomWidth: 0 }]}>
@@ -417,7 +400,7 @@ export function InfoRow({ label, value, valueColor, last }) {
   );
 }
 
-// An on/off switch drawn the same on every platform.
+
 export function Toggle({ value, onChange, label, disabled }) {
   return (
     <TouchableOpacity style={s.toggleRow} activeOpacity={0.8} disabled={disabled} onPress={() => onChange(!value)}>
@@ -429,7 +412,7 @@ export function Toggle({ value, onChange, label, disabled }) {
   );
 }
 
-// Minimal tab icons drawn with react-native-svg (already a dependency).
+
 export function TabIcon({ name, color, size = 22 }) {
   const p = { stroke: color, strokeWidth: 2, fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' };
   return (
@@ -602,7 +585,7 @@ const s = StyleSheet.create({
   selectText: { flex: 1, fontSize: FONT.body, color: C.ink },
   selectCaret: { fontSize: 14, color: C.muted, marginLeft: 8 },
   backdrop: { flex: 1, backgroundColor: 'rgba(20,33,61,0.45)', justifyContent: 'center', padding: 24 },
-  sheet: { backgroundColor: '#fff', borderRadius: 12, padding: 14, maxHeight: '80%', width: '100%', maxWidth: 520, alignSelf: 'center' },
+  sheet: { backgroundColor: '#fff', borderRadius: 12, padding: 14, maxHeight: '80%' },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   sheetTitle: { fontSize: 16, fontWeight: '700', color: C.ink, flex: 1 },
   sheetClose: { color: C.blue, fontWeight: '700' },

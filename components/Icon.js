@@ -1,6 +1,3 @@
-// Icon.js
-// Small stroke icon set drawn with react-native-svg (already a dependency),
-// so the app needs no extra icon package.
 import React from 'react';
 import Svg, { Path, Circle, Rect, Line, Polyline } from 'react-native-svg';
 

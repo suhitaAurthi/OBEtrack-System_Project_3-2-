@@ -1,7 +1,3 @@
-// PullRefresh — swipe down on a page to load the latest data from the server
-// (changes made on the web or another phone show up without logging out).
-// usePullToRefresh() gives the RefreshControl for a ScrollView / FlatList /
-// SectionList, or nothing in the offline demo (there is no server to ask).
 import React, { useCallback, useState } from 'react';
 import { RefreshControl } from 'react-native';
 import { useDepartment } from '../context/DepartmentContext';
@@ -15,7 +11,6 @@ export function usePullToRefresh() {
     try {
       await reload();
     } catch (e) {
-      // the sync banner already says the server couldn't be reached
     }
     setRefreshing(false);
   }, [reload]);

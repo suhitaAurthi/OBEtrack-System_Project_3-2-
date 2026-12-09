@@ -1,6 +1,3 @@
-// DeptNotices — department notices from the head or coordinator that are
-// meant for the signed-in teacher or student (the server picks them).
-// Shown on the teacher's Today screen and the student's home screen.
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useDepartment } from '../context/DepartmentContext';
